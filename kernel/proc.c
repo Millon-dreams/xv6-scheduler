@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sched.h"
 
 struct cpu cpus[NCPU];
 
@@ -25,6 +26,12 @@ extern char trampoline[]; // trampoline.S
 // memory model when using p->parent.
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
+
+// Stamps the order in which processes are dispatched, so that policies can
+// break ties round-robin (the RUNNABLE process with the smallest stamp is the
+// one that has been waiting for the CPU longest).  Bumped with an atomic
+// instruction, so it needs no lock of its own.
+static uint64 seq_next = 1;
 
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
@@ -124,6 +131,7 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  sched_initproc(p);
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -168,7 +176,33 @@ freeproc(struct proc *p)
   p->chan = 0;
   p->killed = 0;
   p->xstate = 0;
+  sched_initproc(p);
   p->state = UNUSED;
+}
+
+// Give a process the default scheduling parameters and zero its accounting.
+// Called from allocproc() and freeproc(), both of which hold p->lock.
+void
+sched_initproc(struct proc *p)
+{
+  p->priority = PRIO_DEFAULT;
+  p->eprio = PRIO_DEFAULT;
+  p->tickets = TICKETS_DEFAULT;
+  p->level = 0;                 // new processes enter the top MLFQ queue
+  p->quantum_used = 0;
+  p->waited = 0;
+  p->seq = 0;
+
+  // ticks is read without tickslock on purpose: taking tickslock here would
+  // invert the tickslock -> p->lock order that clockintr()'s wakeup() uses.
+  // Losing a race costs at most one tick of accuracy.
+  p->ctime = ticks;
+  p->firstrun = -1;
+  p->etime = 0;
+  p->rtime = 0;
+  p->wtime = 0;
+  p->stime = 0;
+  p->nsched = 0;
 }
 
 // Create a user page table for a given process, with no user memory,
@@ -287,6 +321,12 @@ kfork(void)
 
   safestrcpy(np->name, p->name, sizeof(p->name));
 
+  // A child inherits its parent's priority and tickets, but always starts in
+  // the top MLFQ queue with a fresh quantum (set by allocproc()).
+  np->priority = p->priority;
+  np->eprio = p->priority;
+  np->tickets = p->tickets;
+
   pid = np->pid;
 
   release(&np->lock);
@@ -353,6 +393,7 @@ kexit(int status)
   acquire(&p->lock);
 
   p->xstate = status;
+  p->etime = ticks;
   p->state = ZOMBIE;
 
   release(&wait_lock);
@@ -411,10 +452,154 @@ kwait(uint64 addr)
   }
 }
 
+// How many ticks the process may run before scheduler() takes the CPU back.
+// Only MLFQ uses a quantum longer than one tick; the other policies keep
+// xv6's original behaviour of yielding on every timer interrupt.
+static int
+quantum(struct proc *p)
+{
+#if SCHEDULER == SCHED_MLFQ
+  return 1 << p->level;         // 1, 2, 4, ... ticks per level
+#else
+  (void)p;
+  return 1;
+#endif
+}
+
+#if SCHEDULER == SCHED_PRIORITY || SCHEDULER == SCHED_MLFQ
+// Is a the better candidate than b?  Both are RUNNABLE.  Ties are broken by
+// the dispatch stamp, which makes the choice round-robin among equals.
+//
+// Only a's lock is held: b is the best candidate from an earlier turn of the
+// scan and its fields may already be stale.  That costs at most one
+// sub-optimal choice, and pickproc() re-checks the winner under its own lock
+// before switching to it, so it cannot lead to running a process twice.
+static int
+better(struct proc *a, struct proc *b)
+{
+  if(b == 0)
+    return 1;
+#if SCHEDULER == SCHED_PRIORITY
+  if(a->eprio != b->eprio)
+    return a->eprio < b->eprio; // 0 is the highest priority
+#elif SCHEDULER == SCHED_MLFQ
+  if(a->level != b->level)
+    return a->level < b->level; // level 0 is the top queue
+#endif
+  return a->seq < b->seq;
+}
+#endif
+
+// Choose the next process to run and return it with its lock held, or 0 if
+// nothing is RUNNABLE.
+//
+// The table has to be scanned with one p->lock held at a time, so the winner's
+// state may change after its lock is released.  The choice is therefore
+// re-checked once the winner's lock is taken again; if it is no longer
+// RUNNABLE (another CPU got there first) the scan simply starts over.
+static struct proc*
+pickproc(struct cpu *c)
+{
+  struct proc *p, *best;
+#if SCHEDULER == SCHED_LOTTERY
+  uint64 total, draw, seen;
+#endif
+
+  for(;;){
+    best = 0;
+
+#if SCHEDULER == SCHED_RR
+    // Cyclic scan: resume where this CPU stopped last time.
+    for(int i = 0; i < NPROC; i++){
+      p = &proc[(c->rr_next + i) % NPROC];
+      acquire(&p->lock);
+      if(p->state == RUNNABLE)
+        best = p;
+      release(&p->lock);
+      if(best)
+        break;
+    }
+#elif SCHEDULER == SCHED_LOTTERY
+    // First pass: count the tickets held by RUNNABLE processes.
+    total = 0;
+    for(p = proc; p < &proc[NPROC]; p++){
+      acquire(&p->lock);
+      if(p->state == RUNNABLE)
+        total += p->tickets;
+      release(&p->lock);
+    }
+    if(total == 0)
+      return 0;
+
+    // Draw a ticket and walk the table again until the running total passes
+    // it.  Processes may have come and gone in between, so fall back to the
+    // last RUNNABLE process seen.
+    draw = randn(total);
+    seen = 0;
+    for(p = proc; p < &proc[NPROC]; p++){
+      acquire(&p->lock);
+      if(p->state == RUNNABLE){
+        best = p;
+        seen += p->tickets;
+      }
+      release(&p->lock);
+      if(seen > draw && best)
+        break;
+    }
+#else
+    // Priority and MLFQ: scan the whole table and keep the best candidate.
+    for(p = proc; p < &proc[NPROC]; p++){
+      acquire(&p->lock);
+      if(p->state == RUNNABLE && better(p, best))
+        best = p;
+      release(&p->lock);
+    }
+#endif
+
+    if(best == 0)
+      return 0;                 // nothing to run
+
+    acquire(&best->lock);
+    if(best->state == RUNNABLE){
+#if SCHEDULER == SCHED_RR
+      c->rr_next = (best - proc + 1) % NPROC;
+#endif
+      return best;              // committed; the caller releases the lock
+    }
+    release(&best->lock);
+    // The winner changed state while we were not holding its lock.  Some
+    // other CPU made progress, so try again.
+  }
+}
+
+// Run p on this CPU.  p must be RUNNABLE with its lock held; it is still held
+// on return.  It is the process's job to release the lock and to reacquire it
+// before jumping back to us.
+static void
+runproc(struct cpu *c, struct proc *p)
+{
+  if(p->firstrun < 0)
+    p->firstrun = ticks;        // response time: firstrun - ctime
+  p->nsched++;
+  p->waited = 0;
+  p->eprio = p->priority;       // an aging boost lasts only until it runs
+  p->quantum_used = 0;
+  p->seq = __sync_fetch_and_add(&seq_next, 1);
+
+  p->state = RUNNING;
+  c->proc = p;
+  c->switches++;
+  swtch(&c->context, &p->context);
+
+  // Process is done running for now.
+  // It should have changed its p->state before coming back.
+  c->proc = 0;
+}
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:
-//  - choose a process to run.
+//  - choose a process to run, according to the policy selected at build time.
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
@@ -423,6 +608,7 @@ scheduler(void)
 {
   struct proc *p;
   struct cpu *c = mycpu();
+  uint64 t0;
 
   c->proc = 0;
   for(;;){
@@ -434,28 +620,116 @@ scheduler(void)
     intr_on();
     intr_off();
 
-    int found = 0;
-    for(p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
+    // Time one scheduling decision with the RISC-V time counter.
+    t0 = r_time();
+    p = pickproc(c);
+    c->cycles += r_time() - t0;
+    c->decisions++;
 
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
-      }
-      release(&p->lock);
-    }
-    if(found == 0) {
+    if(p == 0){
       // nothing to run; stop running on this core until an interrupt.
       asm volatile("wfi");
+      continue;
     }
+
+    runproc(c, p);
+    release(&p->lock);
+  }
+}
+
+#if SCHEDULER == SCHED_MLFQ
+// Is some process waiting in a queue above level?  Called with no p->lock
+// held: taking one while holding the running process's lock could deadlock
+// against another CPU doing the same in the opposite order.
+static int
+waiting_above(int level)
+{
+  struct proc *p;
+  int found = 0;
+
+  for(p = proc; p < &proc[NPROC] && !found; p++){
+    acquire(&p->lock);
+    if(p->state == RUNNABLE && p->level < level)
+      found = 1;
+    release(&p->lock);
+  }
+  return found;
+}
+#endif
+
+// Charge one timer tick to the process running on this CPU and report whether
+// it should give up the CPU, in which case the trap handler yields.  Called
+// from the timer-interrupt path with no locks held.
+int
+sched_tick_proc(void)
+{
+  struct proc *p = myproc();
+  int expired, level;
+
+  if(p == 0)
+    return 0;
+
+  acquire(&p->lock);
+  p->rtime++;
+  p->quantum_used++;
+  expired = p->quantum_used >= quantum(p);
+#if SCHEDULER == SCHED_MLFQ
+  // Used the whole quantum: drop one level.  A process that blocks before
+  // its quantum runs out never gets here and so keeps its level.
+  if(expired && p->level < NMLFQ - 1)
+    p->level++;
+#endif
+  level = p->level;
+  release(&p->lock);
+
+#if SCHEDULER == SCHED_MLFQ
+  // An interactive process that just woke up sits in a queue above this one.
+  // Hand the CPU over at this tick boundary instead of making it wait out the
+  // rest of a long quantum, which is what keeps response times short.
+  if(!expired && level > 0 && waiting_above(level))
+    expired = 1;
+#else
+  (void)level;
+#endif
+
+  return expired;
+}
+
+// Called once per tick by the CPU that owns the global tick counter, with no
+// locks held.  Updates the time every process has spent waiting or sleeping
+// and runs the policy's periodic work: aging for priority scheduling and the
+// boost back to the top queue for MLFQ.
+void
+sched_tick_all(void)
+{
+  struct proc *p;
+#if SCHEDULER == SCHED_MLFQ
+  int boost = MLFQ_BOOST_TICKS > 0 && (ticks % MLFQ_BOOST_TICKS) == 0;
+#endif
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state == RUNNABLE){
+      // Time spent RUNNABLE is time waiting for a CPU.  A RUNNING process is
+      // charged by sched_tick_proc() on the CPU that runs it.
+      p->wtime++;
+      p->waited++;
+#if SCHEDULER == SCHED_PRIORITY
+      if(AGING_TICKS > 0 && p->waited >= AGING_TICKS && p->eprio > PRIO_HIGH){
+        p->eprio--;             // aging: move up one level
+        p->waited = 0;
+      }
+#endif
+    } else if(p->state == SLEEPING){
+      p->stime++;
+    }
+#if SCHEDULER == SCHED_MLFQ
+    if(boost && p->state != UNUSED && p->level != 0){
+      p->level = 0;
+      p->quantum_used = 0;
+    }
+#endif
+    release(&p->lock);
   }
 }
 
@@ -656,6 +930,165 @@ either_copyin(void *dst, int user_src, uint64 src, uint64 len)
   }
 }
 
+// Set the base priority of a process, 0 (highest) to 20 (lowest).
+// A pid of 0 means the calling process.  Returns the previous priority,
+// or -1 if the priority or the pid is invalid.
+int
+setpriority(int pid, int priority)
+{
+  struct proc *p;
+  int old;
+
+  if(priority < PRIO_HIGH || priority > PRIO_LOW)
+    return -1;
+  if(pid == 0)
+    pid = myproc()->pid;
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state != UNUSED && p->pid == pid){
+      old = p->priority;
+      p->priority = priority;
+      p->eprio = priority;      // drop any aging boost
+      p->waited = 0;
+      release(&p->lock);
+      return old;
+    }
+    release(&p->lock);
+  }
+  return -1;
+}
+
+// Set the number of lottery tickets of a process.  A pid of 0 means the
+// calling process.  Returns the previous number of tickets, or -1 on error.
+int
+settickets(int pid, int tickets)
+{
+  struct proc *p;
+  int old;
+
+  if(tickets < 1 || tickets > TICKETS_MAX)
+    return -1;
+  if(pid == 0)
+    pid = myproc()->pid;
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state != UNUSED && p->pid == pid){
+      old = p->tickets;
+      p->tickets = tickets;
+      release(&p->lock);
+      return old;
+    }
+    release(&p->lock);
+  }
+  return -1;
+}
+
+// Copy one struct procinfo per live process to the user buffer at addr.
+// Returns the number of entries written, or -1 on error.
+int
+getprocinfo(uint64 addr, int nmax)
+{
+  struct proc *p;
+  struct procinfo pi;
+  int n = 0;
+
+  if(nmax <= 0)
+    return -1;
+
+  for(p = proc; p < &proc[NPROC] && n < nmax; p++){
+    // p->parent is protected by wait_lock, which must be taken before any
+    // p->lock; a parent cannot be freed or reparented while we hold it.
+    acquire(&wait_lock);
+    pi.ppid = p->parent ? p->parent->pid : 0;
+    release(&wait_lock);
+
+    acquire(&p->lock);
+    if(p->state == UNUSED){
+      release(&p->lock);
+      continue;
+    }
+    pi.pid = p->pid;
+    pi.state = p->state;
+    pi.priority = p->priority;
+    pi.eprio = p->eprio;
+    pi.tickets = p->tickets;
+    pi.level = p->level;
+    pi.nsched = p->nsched;
+    pi.ctime = p->ctime;
+    pi.firstrun = p->firstrun;
+    pi.etime = p->etime;
+    pi.rtime = p->rtime;
+    pi.wtime = p->wtime;
+    pi.stime = p->stime;
+    pi.sz = p->sz;
+    safestrcpy(pi.name, p->name, sizeof(pi.name));
+    release(&p->lock);
+
+    // Copy out with no locks held: copyout() may have to allocate a lazily
+    // mapped page of the caller's memory.
+    if(copyout(myproc()->pagetable, addr + n * sizeof(pi),
+               (char *)&pi, sizeof(pi)) < 0)
+      return -1;
+    n++;
+  }
+
+  return n;
+}
+
+// The name of the policy this kernel was built with.
+char*
+sched_policy_name(void)
+{
+  static char *names[] = {
+  [SCHED_RR]       "RR",
+  [SCHED_PRIORITY] "PRIORITY",
+  [SCHED_LOTTERY]  "LOTTERY",
+  [SCHED_MLFQ]     "MLFQ",
+  };
+
+  return names[SCHEDULER];
+}
+
+// Report which policy the kernel was built with, its parameters, and the
+// scheduling work done so far.  Returns 0, or -1 if the buffer is unreachable.
+int
+getschedstat(uint64 addr)
+{
+  struct schedstat st;
+  struct proc *p;
+  int i;
+
+  memset(&st, 0, sizeof(st));
+  st.policy = SCHEDULER;
+  safestrcpy(st.name, sched_policy_name(), sizeof(st.name));
+  st.boost_ticks = MLFQ_BOOST_TICKS;
+  st.aging_ticks = AGING_TICKS;
+  st.tick_cycles = TICK_CYCLES;
+  for(i = 0; i < NMLFQ; i++)
+    st.quantum[i] = (SCHEDULER == SCHED_MLFQ) ? (1 << i) : 1;
+
+  for(i = 0; i < NCPU; i++){
+    if(cpus[i].decisions == 0)
+      continue;                 // this hart never entered the scheduler
+    st.ncpu++;
+    st.decisions += cpus[i].decisions;
+    st.cycles += cpus[i].cycles;
+    st.switches += cpus[i].switches;
+  }
+
+  st.ticks = ticks;
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state == RUNNABLE || p->state == RUNNING)
+      st.nrunnable++;
+    release(&p->lock);
+  }
+
+  return copyout(myproc()->pagetable, addr, (char *)&st, sizeof(st));
+}
+
 // Print a process listing to console.  For debugging.
 // Runs when user types ^P on console.
 // No lock to avoid wedging a stuck machine further.
@@ -674,6 +1107,7 @@ procdump(void)
   char *state;
 
   printf("\n");
+  printf("pid state  prio/e tkts lvl run wait sleep nsch name\n");
   for(p = proc; p < &proc[NPROC]; p++){
     if(p->state == UNUSED)
       continue;
@@ -681,7 +1115,9 @@ procdump(void)
       state = states[p->state];
     else
       state = "???";
-    printf("%d %s %s", p->pid, state, p->name);
+    printf("%d %s %d/%d %d %d %d %d %d %d %s", p->pid, state,
+           p->priority, p->eprio, p->tickets, p->level,
+           p->rtime, p->wtime, p->stime, p->nsched, p->name);
     printf("\n");
   }
 }

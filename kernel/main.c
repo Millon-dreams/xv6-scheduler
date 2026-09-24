@@ -3,6 +3,7 @@
 #include "memlayout.h"
 #include "riscv.h"
 #include "defs.h"
+#include "sched.h"
 
 volatile static int started = 0;
 
@@ -15,11 +16,14 @@ main()
     printfinit();
     printf("\n");
     printf("xv6 kernel is booting\n");
+    printf("scheduler: %s, tick = %d cycles\n",
+           sched_policy_name(), TICK_CYCLES);
     printf("\n");
     kinit();         // physical page allocator
     kvminit();       // create kernel page table
     kvminithart();   // turn on paging
     procinit();      // process table
+    randinit();      // pseudo-random generator, for lottery scheduling
     trapinit();      // trap vectors
     trapinithart();  // install kernel trap vector
     plicinit();      // set up interrupt controller

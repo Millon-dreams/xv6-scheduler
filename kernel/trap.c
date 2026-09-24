@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sched.h"
 
 struct spinlock tickslock;
 uint ticks;
@@ -80,8 +81,8 @@ usertrap(void)
   if(killed(p))
     kexit(-1);
 
-  // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2)
+  // charge the tick to this process and give up the CPU if its quantum is up.
+  if(which_dev == 2 && sched_tick_proc())
     yield();
 
   prepare_return();
@@ -151,8 +152,8 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2 && myproc() != 0)
+  // charge the tick to this process and give up the CPU if its quantum is up.
+  if(which_dev == 2 && myproc() != 0 && sched_tick_proc())
     yield();
 
   // the yield() may have caused some traps to occur,
@@ -169,12 +170,18 @@ clockintr()
     ticks++;
     wakeup(&ticks);
     release(&tickslock);
+
+    // update every process's waiting and sleeping time, and let the policy do
+    // its periodic work (priority aging, the MLFQ boost).  Deliberately
+    // outside tickslock: sched_tick_all() takes p->lock, and tickslock must
+    // be released first to keep the tickslock -> p->lock order of wakeup().
+    sched_tick_all();
   }
 
   // ask for the next timer interrupt. this also clears
-  // the interrupt request. 1000000 is about a tenth
-  // of a second.
-  w_stimecmp(r_time() + 1000000);
+  // the interrupt request. TICK_CYCLES of the RISC-V time counter, which runs
+  // at 10 MHz under qemu; 1000000 is about a tenth of a second.
+  w_stimecmp(r_time() + TICK_CYCLES);
 }
 
 // check if it's an external interrupt or software interrupt,

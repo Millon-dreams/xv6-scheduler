@@ -101,6 +101,19 @@ void            yield(void);
 int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
 int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
 void            procdump(void);
+void            sched_initproc(struct proc*);
+char*           sched_policy_name(void);
+int             sched_tick_proc(void);
+void            sched_tick_all(void);
+int             setpriority(int, int);
+int             settickets(int, int);
+int             getprocinfo(uint64, int);
+int             getschedstat(uint64);
+
+// rand.c
+void            randinit(void);
+uint64          rand64(void);
+uint64          randn(uint64);
 
 // swtch.S
 void            swtch(struct context*, struct context*);

@@ -24,6 +24,12 @@ struct cpu {
   struct context context;     // swtch() here to enter scheduler().
   int noff;                   // Depth of push_off() nesting.
   int intena;                 // Were interrupts enabled before push_off()?
+
+  // scheduler statistics; only this CPU's scheduler() writes them.
+  int rr_next;                // where the round-robin scan resumes
+  uint64 decisions;           // calls to the policy's pick function
+  uint64 cycles;              // time-counter cycles spent in those calls
+  uint64 switches;            // swtch()es into a process
 };
 
 extern struct cpu cpus[NCPU];
@@ -104,4 +110,23 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  // Scheduling policy state and accounting.  p->lock must be held when
+  // using these, except that scheduler() reads them while scanning the
+  // table with each p->lock taken in turn.
+  int priority;                // base priority, PRIO_HIGH..PRIO_LOW
+  int eprio;                   // effective priority; aging lowers the number
+  int tickets;                 // lottery tickets
+  int level;                   // MLFQ queue level, 0 = top
+  int quantum_used;            // ticks used in the current quantum
+  int waited;                  // ticks RUNNABLE since it last ran (aging)
+  uint64 seq;                  // dispatch order stamp, breaks ties round-robin
+
+  int ctime;                   // tick at creation
+  int firstrun;                // tick of first dispatch, -1 until then
+  int etime;                   // tick at exit, 0 while alive
+  int rtime;                   // ticks spent RUNNING
+  int wtime;                   // ticks spent RUNNABLE but not running
+  int stime;                   // ticks spent SLEEPING
+  int nsched;                  // times the scheduler picked this process
 };

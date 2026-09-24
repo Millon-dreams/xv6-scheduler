@@ -28,7 +28,24 @@ OBJS = \
   $K/sysfile.o \
   $K/kernelvec.o \
   $K/plic.o \
-  $K/virtio_disk.o
+  $K/virtio_disk.o \
+  $K/rand.o
+
+# Scheduling policy, chosen at build time: RR (the xv6 default), PRIORITY,
+# LOTTERY or MLFQ.  E.g. make qemu SCHEDULER=MLFQ
+SCHEDULER ?= RR
+VALID_SCHEDULERS := RR PRIORITY LOTTERY MLFQ
+ifeq ($(filter $(SCHEDULER),$(VALID_SCHEDULERS)),)
+$(error SCHEDULER must be one of: $(VALID_SCHEDULERS) (got '$(SCHEDULER)'))
+endif
+
+# Tunables, see kernel/sched.h.
+TICKCYCLES ?= 1000000   # time-counter cycles per tick (10 MHz: 1e6 = 0.1 s)
+BOOSTTICKS ?= 40        # MLFQ: ticks between boosts to the top queue, 0 = none
+AGINGTICKS ?= 5         # PRIORITY: ticks of waiting before aging one level, 0 = none
+
+SCHEDFLAGS = -DSCHEDULER=SCHED_$(SCHEDULER) -DTICK_CYCLES=$(TICKCYCLES)
+SCHEDFLAGS += -DMLFQ_BOOST_TICKS=$(BOOSTTICKS) -DAGING_TICKS=$(AGINGTICKS)
 
 # riscv64-unknown-elf- or riscv64-linux-gnu-
 # perhaps in /opt/riscv/bin
@@ -71,6 +88,7 @@ CFLAGS += -fno-builtin-free
 CFLAGS += -fno-builtin-memcpy -Wno-main
 CFLAGS += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
 CFLAGS += -I.
+CFLAGS += $(SCHEDFLAGS)
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
@@ -82,6 +100,14 @@ CFLAGS += -fno-pie -nopie
 endif
 
 LDFLAGS = -z max-page-size=4096
+
+# Rebuild the kernel whenever the scheduler configuration changes: the policy
+# lives in a -D flag, which make cannot see in the .d files.
+.PHONY: FORCE
+.schedconf: FORCE
+	@echo '$(SCHEDFLAGS)' | cmp -s - $@ || echo '$(SCHEDFLAGS)' > $@
+
+$(OBJS): .schedconf
 
 $K/kernel: $(OBJS) $K/kernel.ld
 	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
@@ -142,6 +168,8 @@ UPROGS=\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
+	$U/_ps\
+	$U/_schedtest\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
@@ -152,7 +180,7 @@ clean:
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*.d */*.asm */*.sym \
 	$K/kernel fs.img \
-	mkfs/mkfs .gdbinit \
+	mkfs/mkfs .gdbinit .schedconf \
         $U/usys.S \
 	$(UPROGS)
 

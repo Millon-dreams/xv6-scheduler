@@ -105,3 +105,50 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+// setpriority(pid, priority): 0 is the highest priority, 20 the lowest.
+// pid 0 means the calling process.  Returns the previous priority.
+uint64
+sys_setpriority(void)
+{
+  int pid, priority;
+
+  argint(0, &pid);
+  argint(1, &priority);
+  return setpriority(pid, priority);
+}
+
+// settickets(pid, n): give a process n lottery tickets.
+// pid 0 means the calling process.  Returns the previous ticket count.
+uint64
+sys_settickets(void)
+{
+  int pid, n;
+
+  argint(0, &pid);
+  argint(1, &n);
+  return settickets(pid, n);
+}
+
+// getprocinfo(buf, nmax): fill buf with one struct procinfo per live process.
+// Returns how many were written.
+uint64
+sys_getprocinfo(void)
+{
+  uint64 addr;
+  int nmax;
+
+  argaddr(0, &addr);
+  argint(1, &nmax);
+  return getprocinfo(addr, nmax);
+}
+
+// getschedstat(buf): report the policy in use and the scheduling work done.
+uint64
+sys_getschedstat(void)
+{
+  uint64 addr;
+
+  argaddr(0, &addr);
+  return getschedstat(addr);
+}
