@@ -43,9 +43,12 @@ endif
 TICKCYCLES ?= 1000000   # time-counter cycles per tick (10 MHz: 1e6 = 0.1 s)
 BOOSTTICKS ?= 40        # MLFQ: ticks between boosts to the top queue, 0 = none
 AGINGTICKS ?= 5         # PRIORITY: ticks of waiting before aging one level, 0 = none
+MLFQQUANTA ?= 1 2 4     # MLFQ: quantum of each of the three levels, in ticks
 
-SCHEDFLAGS = -DSCHEDULER=SCHED_$(SCHEDULER) -DTICK_CYCLES=$(TICKCYCLES)
-SCHEDFLAGS += -DMLFQ_BOOST_TICKS=$(BOOSTTICKS) -DAGING_TICKS=$(AGINGTICKS)
+SCHEDFLAGS = -DSCHEDULER=SCHED_$(SCHEDULER) -DTICK_CYCLES=$(strip $(TICKCYCLES))
+SCHEDFLAGS += -DMLFQ_BOOST_TICKS=$(strip $(BOOSTTICKS)) -DAGING_TICKS=$(strip $(AGINGTICKS))
+SCHEDFLAGS += -DMLFQ_Q0=$(word 1,$(MLFQQUANTA)) -DMLFQ_Q1=$(word 2,$(MLFQQUANTA))
+SCHEDFLAGS += -DMLFQ_Q2=$(word 3,$(MLFQQUANTA))
 
 # riscv64-unknown-elf- or riscv64-linux-gnu-
 # perhaps in /opt/riscv/bin

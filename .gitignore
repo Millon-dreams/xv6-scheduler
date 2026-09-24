@@ -17,4 +17,3 @@ user/usys.S
 .gdbinit
 TAGS
 .schedconf
-results/

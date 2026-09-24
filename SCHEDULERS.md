@@ -37,8 +37,9 @@ Verified with `riscv64-linux-gnu-gcc` 13.3 and QEMU 8.2.2 on Ubuntu 24.04
 | `TICKCYCLES` | `1000000` | time-counter cycles per tick; 10 MHz, so this is 0.1 s. `TICKCYCLES=100000` gives a 10 ms tick |
 | `BOOSTTICKS` | `40` | MLFQ: ticks between boosts to the top queue, `0` disables it |
 | `AGINGTICKS` | `5` | PRIORITY: ticks of waiting before a process ages one level, `0` disables aging |
+| `MLFQQUANTA` | `1 2 4` | MLFQ: quantum of levels 0, 1 and 2, in ticks |
 
-Example: `make qemu SCHEDULER=MLFQ CPUS=1 TICKCYCLES=100000 BOOSTTICKS=200`.
+Example: `make qemu SCHEDULER=MLFQ CPUS=1 TICKCYCLES=100000 BOOSTTICKS=200 MLFQQUANTA="1 4 16"`.
 
 ## Where the changes are
 
@@ -53,7 +54,9 @@ Example: `make qemu SCHEDULER=MLFQ CPUS=1 TICKCYCLES=100000 BOOSTTICKS=200`.
 | `kernel/syscall.[ch]`, `kernel/sysproc.c`, `user/usys.pl`, `user/user.h` | the four new system calls |
 | `user/ps.c`, `user/schedtest.c` | **new.** process listing and the workload/measurement suite |
 | `Makefile` | `SCHEDULER` and the other knobs, `$K/rand.o`, `_ps`, `_schedtest`, `.schedconf` |
-| `tools/runexp.sh` | **new.** runs the whole battery under each policy into `results/` |
+| `tools/runexp.py` | **new.** builds each kernel configuration, boots it under qemu and runs the evaluation into `results/` |
+| `tools/analyze.py`, `tools/design_figure.py` | **new.** turn `results/` into the report's figures and `report/figures/numbers.json` |
+| `report/` | **new.** the final report (`build_report.js` generates the .docx from `numbers.json`) |
 
 ## Design
 
@@ -90,7 +93,7 @@ of starvation and not a permanent promotion.
 no `p->lock` held. Because processes can come and go between the two passes,
 the last `RUNNABLE` process seen is used as a fallback.
 
-**MLFQ.** Three queues with quanta of 1, 2 and 4 ticks (`1 << level`). New
+**MLFQ.** Three queues with quanta of 1, 2 and 4 ticks (`MLFQQUANTA`). New
 processes start in the top queue. A process that uses its whole quantum drops
 one level; one that blocks first never reaches that code and so keeps its
 level. Every `BOOSTTICKS` ticks every process returns to the top queue.
@@ -119,6 +122,13 @@ is correct with several CPUs and nothing is counted twice.
 Per process: `ctime` (creation), `firstrun` (first dispatch, −1 if never),
 `etime` (exit), `rtime`, `wtime`, `stime`, `nsched`. From these,
 turnaround = `etime - ctime`, response = `firstrun - ctime`, waiting = `wtime`.
+
+A 0.1 s tick is far too coarse for interactive processes, so the same times are
+also kept in cycles of the RISC-V time counter (10 MHz, 0.1 µs): every place
+that makes a process `RUNNABLE` goes through `make_runnable()`, which stamps
+`ready_cyc` and notes whether it came out of `sleep()`; `runproc()` adds the
+time since then to `wait_cyc` (and, after a wakeup, to `wake_cyc`/`wake_max`,
+the wakeup latency) and the time until it gets the CPU back to `run_cyc`.
 
 ## System calls
 
@@ -152,8 +162,11 @@ set up (state `used`).
 ## schedtest
 
 ```
-schedtest <workload> [nproc] [work]
+schedtest [-c] <workload> [nproc] [work]
 ```
+
+`-c` also prints one `@P,` line per child and one `@S,` line per run, which is
+what `tools/runexp.py` collects.
 
 Fixed-work workloads — the third argument is units of work per child, one unit
 being roughly one tick of CPU:
@@ -170,115 +183,58 @@ and not by the work handed out. These are the CPU-share experiments:
 * `lottery` — children with 1x, 2x, 3x … the default tickets
 * `prio` — children with priorities spread over 0 (highest) to 20 (lowest)
 
-Each child measures itself with `getprocinfo()` and reports over a pipe; the
-parent prints a row per process and then averages of turnaround, waiting and
-response time, the CPU share per process, Jain's fairness index over the
-CPU-bound children (equal share, and per ticket), the longest wait, and the
-average cost of a scheduling decision.
+A workload whose behaviour changes, for the MLFQ boost:
+
+* `phase` — half the children are CPU-bound until 10 × `work` ticks have
+  passed; the other half compute for `work` units and then turn interactive for
+  4 × `work` bursts. Their wakeup latency in the second phase shows whether
+  MLFQ noticed the change.
+
+Each child measures itself with `getprocinfo()` just before exiting and leaves
+the result in a file of its own (`st.<i>`), which the parent reads after every
+child has exited. A shared pipe does not work: xv6's `pipewrite()` is not
+atomic once the 512-byte buffer is full, so reports from many children that
+finish together interleave. The parent prints a row per process and then the
+averages of turnaround, waiting, response time and wakeup latency (from the
+time counter), Jain's fairness index over the CPU-bound children (equal share,
+and per ticket), the longest wait, and the average cost of a scheduling
+decision.
 
 `SPIN` in `user/schedtest.c` sets how much work one unit is. It is calibrated
 so that a unit costs about one tick under qemu on the machine this was written
 on; adjust it if a run is too short to measure or too slow to sit through.
 
-`tools/runexp.sh` runs the whole battery under every policy and writes the
-output to `results/`:
+## Reproducing the evaluation
 
 ```bash
-tools/runexp.sh                 # all four policies, 1 CPU
-tools/runexp.sh -c 3            # the same on 3 CPUs
-tools/runexp.sh -t 100000 MLFQ  # MLFQ with a 10 ms tick
-tools/runexp.sh -x AGINGTICKS=0 PRIORITY   # priority scheduling without aging
+python3 tools/runexp.py            # all 40 configurations, ~20 minutes
+python3 tools/runexp.py --list     # the experiments: baseline share converge aging tick10 quanta boost smp3 overhead
+python3 tools/runexp.py boost      # just one of them
+python3 tools/analyze.py           # results/*.csv -> report/figures/*.png + numbers.json
+python3 tools/design_figure.py     # the design overview figure
+NODE_PATH=~/docxgen/node_modules node report/build_report.js   # the report
 ```
 
-## Results so far
+`runexp.py` rebuilds the kernel for each configuration, boots it under qemu,
+types each `schedtest -c ...` command at the shell and sends the next one as
+soon as the prompt returns. It writes `results/procs.csv` (one row per child),
+`results/runs.csv` (one row per run; `(config, run)` identifies a run) and the
+full console output of every boot in `results/raw/`. The report generator needs
+the `docx` npm package; LibreOffice converts the result to PDF.
 
-One CPU, qemu 8.2.2, 0.1 s tick. Times are in ticks; these numbers depend on
-how fast the host runs qemu, so they are here to show the shape of the result,
-not as absolutes.
+The measured results, figures and their discussion are in
+`report/Final_Report_xv6_Scheduling.pdf`.
 
-**Proportional share** — `schedtest lottery 4 100`, tickets 10/20/30/40:
+## Limitations
 
-| policy | share per child | Jain (per ticket) |
-|---|---|---|
-| LOTTERY | 13% / 18% / 27% / 42% | 0.975 |
-| RR | 25% / 25% / 25% / 25% | 0.761 |
-
-Over 100 draws lottery tracks the ticket ratios closely; over 20 ticks it is
-still visibly noisy, which is worth saying in the report.
-
-**Starvation** — `schedtest prio 4 60`, priorities 0/6/13/20 under PRIORITY:
-
-| aging | shares | longest wait | first run of the lowest-priority child |
-|---|---|---|---|
-| off (`AGINGTICKS=0`) | 100 / 0 / 0 / 0 | 60 | never ran |
-| on, 5 ticks | 95 / 3 / 1 / 1 | 149 | tick 52 |
-
-Without aging the three lower-priority children never run at all; with aging
-they all get the CPU, but the highest-priority one still keeps most of it —
-which is what aging is meant to do.
-
-**Interactive work** — `schedtest mix 6 4`, three CPU-bound and three
-I/O-bound children:
-
-| policy | avg turnaround | avg waiting | turnaround of the I/O children |
-|---|---|---|---|
-| MLFQ | 8.5 | 6.7 | 7 / 7 / 7 |
-| RR | 11.2 | 9.2 | 11 / 11 / 12 |
-
-The CPU-bound children sink to levels 1–2 while the I/O-bound ones stay in the
-top queue, so they finish considerably sooner.
-
-**Finer tick** — the same `mix 6 4` under MLFQ with `TICKCYCLES=100000`
-(10 ms) and `BOOSTTICKS=400`, so that the boost period stays at 4 s:
-
-| | I/O children (turnaround) | CPU children (turnaround) | I/O children's CPU share |
-|---|---|---|---|
-| 0.1 s tick | 7 / 7 / 8 | 8 / 11 / 11 | 0% (below the resolution) |
-| 10 ms tick | 7 / 7 / 15 | 116 / 121 / 123 | 0.8% |
-
-At 10 ms the numbers are in units ten times finer, so a burst that took less
-than one tick before is now visible, and the gap between interactive and
-CPU-bound work is unmistakable.
-
-**Three CPUs** — `make CPUS=3`. With four runnable processes on three CPUs
-almost nothing ever waits, so `lottery 4 100` compresses to 16 / 24 / 29 / 30%
-instead of 10 / 20 / 30 / 40%: a process cannot use more than one CPU, so
-proportional share only means anything when the CPUs are oversubscribed. Runs
-meant to compare policies should use `CPUS=1`, or more processes than CPUs.
-`getschedstat()` reports 3 CPUs, and decisions (54) exceed context switches
-(34) because an idle CPU keeps asking for work and finding none.
-
-**Cost of one scheduling decision** (`schedtest`'s own report, mean over a run):
-
-| policy | cycles per decision |
-|---|---|
-| RR | 60–180 |
-| MLFQ | 280–390 |
-| PRIORITY | 390–680 |
-| LOTTERY | 450–680 |
-
-RR stops at the first `RUNNABLE` process, priority and MLFQ scan all 64 slots,
-and lottery scans them twice. One cycle of the RISC-V time counter is 100 ns
-under qemu, and the counter only has that resolution, so single decisions are
-at the edge of what can be measured — only the averages mean anything, and they
-include qemu's own overhead for the atomics in `acquire()`.
-
-`usertests` passes on 3 CPUs under all four policies.
-
-## Limitations and what is left
-
-* With a 0.1 s tick, an I/O-bound process that runs for 5 ms per burst is
-  usually charged no running time at all, so its CPU share reads as 0%. The
-  10 ms tick (`TICKCYCLES=100000`) is the fix; that is objective O4.
+* The scans in `pickproc()` are O(NPROC); per-level run queues would make them
+  constant-time.
 * `getprocinfo()` only reports live processes, so `schedtest` children report
   their own numbers just before exiting rather than being measured by the
   parent after `wait()`.
-* Aging raises one level per `AGINGTICKS`, so with priorities spread over the
-  whole 0..20 range a process at priority 20 needs 20 × `AGINGTICKS` ticks of
-  waiting to reach the top. A larger step, or a boost straight to the top,
-  would be an easy thing to compare.
-* Lottery draws a fresh ticket at every decision; a stride or compensating
-  scheme would reduce the short-run variance.
-* Not yet done from the project plan: a full multi-CPU measurement sweep (the
-  3-CPU runs above are spot checks), the MLFQ parameter sweep over quanta and
-  boost period, and the charts for the report.
+* Aging raises one level per `AGINGTICKS`, so a process at priority 20 needs
+  20 × `AGINGTICKS` ticks of waiting to reach the top.
+* Lottery draws a fresh ticket at every decision, so short-run shares vary; a
+  stride scheduler would remove the variance.
+* All timing is under qemu's TCG emulator, where atomics are expensive; absolute
+  times, especially the cost of a scheduling decision, would differ on hardware.

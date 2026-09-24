@@ -33,8 +33,18 @@
 #define TICKETS_MAX     100000
 
 // ---- MLFQ ----------------------------------------------------------------
-// NMLFQ queues; the quantum at level i is (1 << i) ticks, i.e. 1, 2, 4.
+// NMLFQ queues with a quantum of MLFQ_Qi ticks at level i; 1, 2, 4 by default
+// (make MLFQQUANTA="2 4 8" to change them).
 #define NMLFQ           3
+#ifndef MLFQ_Q0
+#define MLFQ_Q0         1
+#endif
+#ifndef MLFQ_Q1
+#define MLFQ_Q1         2
+#endif
+#ifndef MLFQ_Q2
+#define MLFQ_Q2         4
+#endif
 
 // Every MLFQ_BOOST_TICKS ticks every process is moved back to the top queue.
 // 0 disables the boost (useful for showing that MLFQ starves without it).
@@ -80,6 +90,14 @@ struct procinfo {
   int rtime;            // ticks spent RUNNING
   int wtime;            // ticks spent RUNNABLE but not running
   int stime;            // ticks spent SLEEPING
+  int nwake;            // wakeups from sleep that led to a dispatch
+  // The same times in cycles of the RISC-V time counter (TIMEBASE_HZ).
+  uint64 ctime_cyc;     // creation
+  uint64 first_cyc;     // first dispatch, 0 if it never ran
+  uint64 run_cyc;       // total time RUNNING
+  uint64 wait_cyc;      // total time RUNNABLE, waiting for a CPU
+  uint64 wake_cyc;      // part of wait_cyc that directly followed a wakeup
+  uint64 wake_max;      // longest single wakeup-to-run delay
   uint64 sz;            // size of the user image in bytes
   char name[16];
 };
@@ -97,5 +115,6 @@ struct schedstat {
   uint64 decisions;     // scheduling decisions taken
   uint64 cycles;        // time-counter cycles spent taking them
   uint64 switches;      // context switches into a user process
+  uint64 now;           // time counter when the call was made
   char name[16];        // policy name, e.g. "MLFQ"
 };

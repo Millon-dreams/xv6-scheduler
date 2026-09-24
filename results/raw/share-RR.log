@@ -1,0 +1,88 @@
+
+xv6 kernel is booting
+scheduler: RR, tick = 1000000 cycles
+
+init: starting sh
+$ ps
+scheduler RR   cpus 1   uptime 1 ticks   runnable 1
+PID  PPID  NAME      STATE   PRI EPRI TKTS  LVL CTIME  RESP  RUN   WAIT  SLEEP  NSCHED
+1    0     init      sleep   10  10   10    0   0      1     0     1     0      24
+2    1     sh        sleep   10  10   10    0   1      0     0     0     0      12
+3    2     ps        run     10  10   10    0   1      0     0     0     0      7
+$ schedtest -c lottery 4 100
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
+workload lottery, 4 processes, 100 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+5    cpu   10   10  0   27   99   0    74   25   0     26     25.194
+6    cpu   20   10  0   27   99   1    74   25   0     26     25.273
+7    cpu   30   10  0   27   99   2    74   25   0     26     25.270
+8    cpu   40   10  0   26   99   3    75   24   0     25     24.260
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      9947.662
+  waiting         7461.811
+  response        145.219
+  longest wait 75 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.999, per ticket 0.758
+
+scheduling overhead: 222 decisions, 173 context switches
+  per decision 370.653 cycles = 37.065 us
+@P,lottery,5,cpu,10,10,0,27,2,2,101,25,74,0,26,9947447,727,2499821,7442243,0,0,0
+@P,lottery,6,cpu,20,10,0,27,2,3,101,25,74,0,26,9953167,93200,2507629,7439802,0,0,0
+@P,lottery,7,cpu,30,10,0,27,2,4,101,25,74,0,26,9958196,193376,2507369,7445818,0,0,0
+@P,lottery,8,cpu,40,10,0,26,2,5,101,24,75,0,25,9931838,293571,2407169,7519379,0,0,0
+@S,lottery,RR,1,4,100,1000000,1,1,1,40,5,222,82285,173,10045952
+$ schedtest -c lottery 4 100
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 103 ticks up
+workload lottery, 4 processes, 100 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+10   cpu   10   10  0   26   100  0    75   25   0     26     24.275
+11   cpu   20   10  0   27   100  1    75   25   0     26     25.234
+12   cpu   30   10  0   27   100  2    75   25   0     26     25.246
+13   cpu   40   10  0   27   100  3    75   25   0     26     25.242
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      9955.125
+  waiting         7467.858
+  response        79.880
+  longest wait 75 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.999, per ticket 0.775
+
+scheduling overhead: 245 decisions, 185 context switches
+  per decision 350.742 cycles = 35.074 us
+@P,lottery,10,cpu,10,10,0,26,103,103,203,25,75,0,26,9942075,638,2411360,7527703,0,0,0
+@P,lottery,11,cpu,20,10,0,27,103,104,203,25,75,0,26,9956120,6032,2506611,7444793,0,0,0
+@P,lottery,12,cpu,30,10,0,27,103,105,203,25,75,0,26,9957972,106315,2507745,7448372,0,0,0
+@P,lottery,13,cpu,40,10,0,27,103,106,203,25,75,0,26,9964334,206534,2507414,7450564,0,0,0
+@S,lottery,RR,1,4,100,1000000,1,1,1,40,5,245,85932,185,10052914
+$ schedtest -c lottery 4 100
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 205 ticks up
+workload lottery, 4 processes, 100 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+15   cpu   10   10  0   27   100  0    75   25   0     26     24.368
+16   cpu   20   10  0   28   100  1    75   25   0     26     25.211
+17   cpu   30   10  0   28   100  2    75   25   0     26     25.211
+18   cpu   40   10  0   29   100  3    75   25   0     26     25.207
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      9961.978
+  waiting         7473.380
+  response        88.491
+  longest wait 75 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.999, per ticket 0.773
+
+scheduling overhead: 244 decisions, 184 context switches
+  per decision 357.897 cycles = 35.789 us
+@P,lottery,15,cpu,10,10,0,27,205,205,305,25,75,0,26,9951138,834,2423071,7525680,0,0,0
+@P,lottery,16,cpu,20,10,0,28,205,206,305,25,75,0,26,9961592,17549,2506813,7453127,0,0,0
+@P,lottery,17,cpu,30,10,0,28,205,207,305,25,75,0,26,9966786,117718,2506893,7454613,0,0,0
+@P,lottery,18,cpu,40,10,0,29,205,208,305,25,75,0,26,9968395,217861,2506497,7460102,0,0,0
+@S,lottery,RR,1,4,100,1000000,1,1,1,40,5,244,87327,184,10056646
+$ QEMU: Terminated
+

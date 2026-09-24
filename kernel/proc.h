@@ -129,4 +129,16 @@ struct proc {
   int wtime;                   // ticks spent RUNNABLE but not running
   int stime;                   // ticks spent SLEEPING
   int nsched;                  // times the scheduler picked this process
+
+  // The same accounting at the resolution of the RISC-V time counter
+  // (0.1 us under qemu), which a 0.1 s tick is far too coarse to give.
+  uint64 ctime_cyc;            // creation
+  uint64 first_cyc;            // first dispatch, 0 until then
+  uint64 ready_cyc;            // when it last became RUNNABLE
+  uint64 run_cyc;              // total time RUNNING
+  uint64 wait_cyc;             // total time RUNNABLE, waiting for a CPU
+  uint64 wake_cyc;             // part of wait_cyc that followed a wakeup
+  uint64 wake_max;             // longest single wakeup-to-run delay
+  int nwake;                   // wakeups from sleep that led to a dispatch
+  int woke;                    // became RUNNABLE via wakeup(), not yield()
 };

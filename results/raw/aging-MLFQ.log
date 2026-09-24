@@ -1,0 +1,65 @@
+
+xv6 kernel is booting
+scheduler: MLFQ, tick = 1000000 cycles
+
+init: starting sh
+$ ps
+scheduler MLFQ   cpus 1   uptime 1 ticks   runnable 1
+PID  PPID  NAME      STATE   PRI EPRI TKTS  LVL CTIME  RESP  RUN   WAIT  SLEEP  NSCHED
+1    0     init      sleep   10  10   10    0   0      1     0     1     0      24
+2    1     sh        sleep   10  10   10    0   1      0     0     0     0      13
+3    2     ps        run     10  10   10    0   1      0     0     0     0      7
+$ schedtest -c prio 4 60
+scheduler MLFQ, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
+workload prio, 4 processes, 60 ticks each
+mlfq quanta 1/2/4 ticks, boost every 40 ticks
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+5    cpu   10   0   2   15   59   0    43   16   0     7      24.533
+6    cpu   10   6   2   13   59   1    45   14   0     7      24.556
+7    cpu   10   13  2   15   59   2    44   15   0     7      26.320
+8    cpu   10   20  2   13   59   3    45   14   0     7      24.589
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      5949.133
+  waiting         4462.504
+  response        143.848
+  longest wait 45 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 144 decisions, 94 context switches
+  per decision 593.909 cycles = 59.390 us
+@P,prio,5,cpu,10,0,2,15,2,2,61,16,43,0,7,5929080,744,1402945,4318157,0,0,0
+@P,prio,6,cpu,10,6,2,13,2,3,61,14,45,0,7,5947810,91337,1404253,4535889,0,0,0
+@P,prio,7,cpu,10,13,2,15,2,4,61,15,44,0,7,5959491,191575,1505133,4442616,0,0,0
+@P,prio,8,cpu,10,20,2,13,2,5,61,14,45,0,7,5960152,291737,1406146,4553355,0,0,0
+@S,prio,MLFQ,1,4,60,1000000,1,2,4,40,5,144,85523,94,6056293
+$ schedtest -c prio 4 60
+scheduler MLFQ, 1 cpu(s), tick = 1000000 cycles, 63 ticks up
+workload prio, 4 processes, 60 ticks each
+mlfq quanta 1/2/4 ticks, boost every 40 ticks
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+10   cpu   10   0   1   20   59   0    41   18   0     8      30.317
+11   cpu   10   6   1   16   59   1    44   15   0     8      25.496
+12   cpu   10   13  1   17   59   2    44   15   0     8      25.490
+13   cpu   10   20  1   12   59   3    48   11   0     7      18.695
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      5921.005
+  waiting         4440.860
+  response        138.715
+  longest wait 48 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.973, per ticket 0.973
+
+scheduling overhead: 176 decisions, 112 context switches
+  per decision 443.545 cycles = 44.354 us
+@P,prio,10,cpu,10,0,1,20,64,64,123,18,41,0,8,5919078,532,1789485,4126931,0,0,0
+@P,prio,11,cpu,10,6,1,16,64,65,123,15,44,0,8,5926267,84530,1504911,4414086,0,0,0
+@P,prio,12,cpu,10,13,1,17,64,66,123,15,44,0,8,5929556,184761,1504577,4421676,0,0,0
+@P,prio,13,cpu,10,20,1,12,64,67,123,11,48,0,7,5909121,285036,1103468,4800749,0,0,0
+@S,prio,MLFQ,1,4,60,1000000,1,2,4,40,5,176,78064,112,6023245
+$ QEMU: Terminated
+

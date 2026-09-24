@@ -203,6 +203,28 @@ sched_initproc(struct proc *p)
   p->wtime = 0;
   p->stime = 0;
   p->nsched = 0;
+
+  p->ctime_cyc = r_time();
+  p->first_cyc = 0;
+  p->ready_cyc = 0;
+  p->run_cyc = 0;
+  p->wait_cyc = 0;
+  p->wake_cyc = 0;
+  p->wake_max = 0;
+  p->nwake = 0;
+  p->woke = 0;
+}
+
+// Mark p RUNNABLE and note when, so that the time it then spends waiting for
+// a CPU can be measured exactly.  woke says whether it is coming out of
+// sleep() (a wakeup) rather than giving up the CPU or being created.
+// p->lock must be held.
+static void
+make_runnable(struct proc *p, int woke)
+{
+  p->state = RUNNABLE;
+  p->ready_cyc = r_time();
+  p->woke = woke;
 }
 
 // Create a user page table for a given process, with no user memory,
@@ -260,7 +282,7 @@ userinit(void)
   
   p->cwd = namei("/");
 
-  p->state = RUNNABLE;
+  make_runnable(p, 0);
 
   release(&p->lock);
 }
@@ -336,7 +358,7 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
-  np->state = RUNNABLE;
+  make_runnable(np, 0);
   release(&np->lock);
 
   return pid;
@@ -455,11 +477,15 @@ kwait(uint64 addr)
 // How many ticks the process may run before scheduler() takes the CPU back.
 // Only MLFQ uses a quantum longer than one tick; the other policies keep
 // xv6's original behaviour of yielding on every timer interrupt.
+#if SCHEDULER == SCHED_MLFQ
+static int mlfq_quantum[NMLFQ] = { MLFQ_Q0, MLFQ_Q1, MLFQ_Q2 };
+#endif
+
 static int
 quantum(struct proc *p)
 {
 #if SCHEDULER == SCHED_MLFQ
-  return 1 << p->level;         // 1, 2, 4, ... ticks per level
+  return mlfq_quantum[p->level];  // 1, 2, 4 ticks by default
 #else
   (void)p;
   return 1;
@@ -578,13 +604,28 @@ pickproc(struct cpu *c)
 static void
 runproc(struct cpu *c, struct proc *p)
 {
-  if(p->firstrun < 0)
+  uint64 now = r_time(), waited;
+
+  if(p->firstrun < 0){
     p->firstrun = ticks;        // response time: firstrun - ctime
+    p->first_cyc = now;
+  }
   p->nsched++;
   p->waited = 0;
   p->eprio = p->priority;       // an aging boost lasts only until it runs
   p->quantum_used = 0;
   p->seq = __sync_fetch_and_add(&seq_next, 1);
+
+  // Time spent RUNNABLE, to the time counter's resolution.
+  waited = now - p->ready_cyc;
+  p->wait_cyc += waited;
+  if(p->woke){
+    p->wake_cyc += waited;      // wakeup latency, the interactive metric
+    if(waited > p->wake_max)
+      p->wake_max = waited;
+    p->nwake++;
+    p->woke = 0;
+  }
 
   p->state = RUNNING;
   c->proc = p;
@@ -593,6 +634,7 @@ runproc(struct cpu *c, struct proc *p)
 
   // Process is done running for now.
   // It should have changed its p->state before coming back.
+  p->run_cyc += r_time() - now;
   c->proc = 0;
 }
 
@@ -766,7 +808,7 @@ yield(void)
 {
   struct proc *p = myproc();
   acquire(&p->lock);
-  p->state = RUNNABLE;
+  make_runnable(p, 0);
   sched();
   release(&p->lock);
 }
@@ -850,7 +892,7 @@ wakeup(void *chan)
     if(p != myproc()){
       acquire(&p->lock);
       if(p->state == SLEEPING && p->chan == chan) {
-        p->state = RUNNABLE;
+        make_runnable(p, 1);
       }
       release(&p->lock);
     }
@@ -871,7 +913,7 @@ kkill(int pid)
       p->killed = 1;
       if(p->state == SLEEPING){
         // Wake process from sleep().
-        p->state = RUNNABLE;
+        make_runnable(p, 1);
       }
       release(&p->lock);
       return 0;
@@ -1022,6 +1064,13 @@ getprocinfo(uint64 addr, int nmax)
     pi.rtime = p->rtime;
     pi.wtime = p->wtime;
     pi.stime = p->stime;
+    pi.ctime_cyc = p->ctime_cyc;
+    pi.first_cyc = p->first_cyc;
+    pi.run_cyc = p->run_cyc;
+    pi.wait_cyc = p->wait_cyc;
+    pi.wake_cyc = p->wake_cyc;
+    pi.wake_max = p->wake_max;
+    pi.nwake = p->nwake;
     pi.sz = p->sz;
     safestrcpy(pi.name, p->name, sizeof(pi.name));
     release(&p->lock);
@@ -1066,8 +1115,14 @@ getschedstat(uint64 addr)
   st.boost_ticks = MLFQ_BOOST_TICKS;
   st.aging_ticks = AGING_TICKS;
   st.tick_cycles = TICK_CYCLES;
-  for(i = 0; i < NMLFQ; i++)
-    st.quantum[i] = (SCHEDULER == SCHED_MLFQ) ? (1 << i) : 1;
+  for(i = 0; i < NMLFQ; i++){
+#if SCHEDULER == SCHED_MLFQ
+    st.quantum[i] = mlfq_quantum[i];
+#else
+    st.quantum[i] = 1;
+#endif
+  }
+  st.now = r_time();
 
   for(i = 0; i < NCPU; i++){
     if(cpus[i].decisions == 0)
