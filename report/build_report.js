@@ -24,8 +24,8 @@ const N = JSON.parse(fs.readFileSync(FIG("numbers.json"), "utf8"));
 const lines = (f) => fs.readFileSync(path.join(ROOT, "results", f), "utf8").trim().split("\n").length - 1;
 const NPROCS = lines("procs.csv");
 const NRUNS = lines("runs.csv");
-// The last commit that changed the code (not the report itself).
-const COMMIT = execSync("git log -1 --format=%h -- kernel user tools Makefile", { cwd: ROOT }).toString().trim();
+// The last commit that changed what runs inside xv6 (not the tools or report).
+const COMMIT = execSync("git log -1 --format=%h -- kernel user Makefile", { cwd: ROOT }).toString().trim();
 // Lines added since the upstream tag, for Section 3.
 const added = (paths) => execSync(`git diff --numstat xv6-riscv-rev5 HEAD -- ${paths}`, { cwd: ROOT })
   .toString().trim().split("\n").filter(Boolean)
