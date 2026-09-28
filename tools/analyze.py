@@ -520,7 +520,7 @@ grouped(axes[1], [x[0] for x in RULE_W], ["original rule", "new rule"],
         {"original rule": ORDINAL[0], "new rule": ORDINAL[2]}, width=0.6,
         fmt="{:.0f}",
         errs={"original rule": cost_e["original"], "new rule": cost_e["strict"]})
-axes[1].legend(loc="upper left")
+axes[1].legend(ncol=2, loc="upper left", bbox_to_anchor=(0, -0.12))
 axes[1].set_title("MLFQ: interactive wakeup latency (ms)")
 save(fig, "fig_game.png")
 
