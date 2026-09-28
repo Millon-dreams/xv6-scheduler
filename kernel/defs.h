@@ -112,6 +112,7 @@ int             getschedstat(uint64);
 
 // rand.c
 void            randinit(void);
+uint64          randseed(void);
 uint64          rand64(void);
 uint64          randn(uint64);
 

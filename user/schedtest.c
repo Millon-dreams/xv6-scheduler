@@ -16,8 +16,12 @@
 // deadline, so the CPU each one got is decided by the policy and not by the
 // amount of work handed out.  The third argument is how many ticks to run.
 //
+//   fair     children with equal tickets and priority (short-term fairness)
 //   lottery  children with 1x, 2x, 3x ... the default number of tickets
 //   prio     children with priorities spread over 0 (highest) to 20 (lowest)
+//   game     half CPU-bound, half "gamers" that compute for about 0.4 tick
+//            and then sleep until the next tick, so that they never hold the
+//            CPU when a timer interrupt arrives (the MLFQ gaming attack)
 //
 // A workload whose behaviour changes, for the MLFQ boost:
 //
@@ -45,15 +49,17 @@
 #define CPU_BOUND 0
 #define IO_BOUND  1
 #define PHASED    2
+#define GAMER     3
 
-static char *kindname[] = { "cpu", "io", "phase" };
+static char *kindname[] = { "cpu", "io", "phase", "gamer" };
 
 // One unit of work: inner iterations of a tight loop.  Sized so that a unit
 // costs about one tick of CPU time under qemu on the machine this was written
 // on; raise or lower it if a run is too short or too slow to sit through.
 #define SPIN 80000000
 
-enum { W_CPU, W_IO, W_MIX, W_LOTTERY, W_PRIO, W_TRACE, W_PHASE };
+enum { W_CPU, W_IO, W_MIX, W_LOTTERY, W_PRIO, W_TRACE, W_PHASE, W_FAIR,
+       W_GAME };
 
 // What a child reports back to the parent.  *_cyc are in cycles of the
 // RISC-V time counter; the wake* fields cover only the interactive part of
@@ -180,6 +186,26 @@ cpu_until(int deadline)
   return tenths / 10;
 }
 
+// The gaming attack on MLFQ: pause(1) returns just after a tick, so spinning
+// for about 0.4 tick and then sleeping again means the process is never the
+// one running when the timer interrupts, and a rule that only counts the
+// ticks a process is caught running never demotes it.
+static int
+game_until(int deadline)
+{
+  int tenths = 0;
+
+  while(uptime() < deadline){
+    for(int k = 0; k < 4; k++){
+      for(int i = 0; i < SPIN / 10; i++)
+        sink = sink + i;
+      tenths++;
+    }
+    pause(1);
+  }
+  return tenths / 10;
+}
+
 // A short burst of computation followed by a sleep, the way an interactive
 // program alternates between thinking and waiting for input.
 static int
@@ -252,6 +278,8 @@ child(int idx, int kind, int units, int trace, int deadline)
     done = cpu_work(units, trace);
   else if(kind == IO_BOUND)
     done = io_work(units);
+  else if(kind == GAMER)
+    done = game_until(deadline);
   else {
     done = cpu_work(units, 0);
     getmyinfo(&pre);            // wakeups from here on are the second phase
@@ -440,15 +468,16 @@ report(char *wname, struct rec *r, int n, struct schedstat *before,
          after->ncpu, n, units, after->tick_cycles, after->quantum[0],
          after->quantum[1], after->quantum[2], after->boost_ticks,
          after->aging_ticks);
-  printf("%ld,%ld,%ld,%ld\n", decisions, cycles,
-         after->switches - before->switches, us(after->now - before->now));
+  printf("%ld,%ld,%ld,%ld,%d,%lu\n", decisions, cycles,
+         after->switches - before->switches, us(after->now - before->now),
+         after->mlfq_strict, after->seed);
 }
 
 static void
 usage(void)
 {
-  fprintf(2, "usage: schedtest [-c] cpu|io|mix|lottery|prio|trace|phase "
-             "[nproc] [work]\n");
+  fprintf(2, "usage: schedtest [-c] cpu|io|mix|trace|fair|lottery|prio|game|"
+             "phase [nproc] [work]\n");
   exit(1);
 }
 
@@ -483,12 +512,17 @@ main(int argc, char *argv[])
     workload = W_TRACE;
   else if(strcmp(wname, "phase") == 0)
     workload = W_PHASE;
+  else if(strcmp(wname, "fair") == 0)
+    workload = W_FAIR;
+  else if(strcmp(wname, "game") == 0)
+    workload = W_GAME;
   else {
     usage();
     return 1;                   // not reached; keeps the compiler happy
   }
 
-  byduration = workload == W_LOTTERY || workload == W_PRIO;
+  byduration = workload == W_LOTTERY || workload == W_PRIO ||
+               workload == W_FAIR || workload == W_GAME;
 
   if(argc > 2)
     nproc = atoi(argv[2]);
@@ -519,15 +553,23 @@ main(int argc, char *argv[])
            wname, nproc, units);
   }
   if(before.policy == SCHED_MLFQ)
-    printf("mlfq quanta %d/%d/%d ticks, boost every %d ticks\n",
+    printf("mlfq quanta %d/%d/%d ticks, boost every %d ticks, demotion %s\n",
            before.quantum[0], before.quantum[1], before.quantum[2],
-           before.boost_ticks);
+           before.boost_ticks,
+           before.mlfq_strict ? "by CPU time per level" : "per quantum");
+  if(before.policy == SCHED_LOTTERY)
+    printf("random seed %lu\n", before.seed);
   if(before.policy == SCHED_PRIORITY){
     if(before.aging_ticks > 0)
       printf("aging one level after %d ticks of waiting\n", before.aging_ticks);
     else
       printf("aging disabled\n");
   }
+
+  // Keep the parent at the highest priority while it forks, so that a child
+  // given priority 0 cannot hold up the forks of the others.
+  if(workload == W_PRIO)
+    setpriority(0, PRIO_HIGH);
 
   for(i = 0; i < nproc; i++){
     int pid = fork();
@@ -537,6 +579,17 @@ main(int argc, char *argv[])
       nproc = i;
       break;
     }
+    if(pid > 0){
+      // Give each child a different share or priority, so that the policies
+      // have something to tell apart.  The parent does it straight after the
+      // fork: a child that set its own would keep the inherited value until
+      // it first ran -- which, for a low-priority child, may be never.
+      if(workload == W_LOTTERY)
+        settickets(pid, TICKETS_DEFAULT * (i + 1));
+      else if(workload == W_PRIO)
+        setpriority(pid, (PRIO_LOW * i) / (nproc > 1 ? nproc - 1 : 1));
+      continue;
+    }
     if(pid == 0){
       kind = CPU_BOUND;
       if(workload == W_IO)
@@ -545,18 +598,14 @@ main(int argc, char *argv[])
         kind = IO_BOUND;
       else if(workload == W_PHASE && (i % 2) == 1)
         kind = PHASED;
+      else if(workload == W_GAME && (i % 2) == 1)
+        kind = GAMER;
       if(workload == W_TRACE)
         trace = 1;
 
-      // Give each child a different share or priority, so that the policies
-      // have something to tell apart.
-      if(workload == W_LOTTERY)
-        settickets(0, TICKETS_DEFAULT * (i + 1));
-      else if(workload == W_PRIO)
-        setpriority(0, (PRIO_LOW * i) / (nproc > 1 ? nproc - 1 : 1));
-
       // In the phase workload only the CPU-bound children run to a deadline.
-      child(i, kind, units, trace, kind == CPU_BOUND ? deadline : 0);
+      child(i, kind, units, trace,
+            kind == CPU_BOUND || kind == GAMER ? deadline : 0);
     }
   }
 

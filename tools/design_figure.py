@@ -57,15 +57,15 @@ box(25, 48, 36, 14, "clockintr()   (CPU 0 only)",
     ["ticks++, wakeup(&ticks)", "sched_tick_all(): charge wtime / stime,",
      "age priorities, MLFQ boost"])
 box(65, 48, 34, 14, "sched_tick_proc()   (each CPU)",
-    ["rtime++, quantum_used++", "MLFQ: demote when the quantum expires,",
-     "give up early if a higher queue has work"])
+    ["rtime++; MLFQ: has the process used its", "allotment (CPU time at this level), or",
+     "does a higher queue have work?"])
 arrow(21, 55, 25, 55)
 arrow(61, 55, 65, 55)
 
 # Row 2: back in the trap handler.
 box(65, 27, 34, 14, "usertrap() / kerneltrap()",
-    ["yield() only if the quantum is up", "(RR, PRIORITY, LOTTERY: every",
-     "tick, exactly as in xv6)"])
+    ["yield() only when sched_tick_proc()", "says so (RR, PRIORITY, LOTTERY:",
+     "every tick, exactly as in xv6)"])
 box(25, 27, 36, 14, "yield() / sleep() / wakeup()",
     ["make_runnable(): stamp ready_cyc,", "woke = 1 when coming out of sleep",
      "sched(): swtch to this CPU's scheduler"])
@@ -80,11 +80,11 @@ box(1, 0, 50, 21, "scheduler()   (one loop per CPU)",
      "re-check p->state == RUNNABLE under p->lock, else rescan",
      "cycles += r_time() - t0;  decisions++"])
 box(55, 0, 44, 21, "runproc()",
-    ["now = r_time(); wait_cyc += now - ready_cyc",
-     "if woke: wakeup latency += now - ready_cyc",
-     "eprio = priority; quantum_used = 0; seq stamp",
+    ["wait_cyc += now - ready_cyc (and wakeup latency)",
+     "eprio = priority; seq stamp",
      "swtch(&c->context, &p->context)",
-     "run_cyc += r_time() - now"])
+     "ran = r_time() - now: run_cyc, lvl_cyc += ran",
+     "MLFQ: demote when lvl_cyc reaches the allotment"])
 arrow(36, 27, 36, 21)
 note(37.5, 24, "swtch")
 arrow(51, 10.5, 55, 10.5)

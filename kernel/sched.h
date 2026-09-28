@@ -47,9 +47,23 @@
 #endif
 
 // Every MLFQ_BOOST_TICKS ticks every process is moved back to the top queue.
-// 0 disables the boost (useful for showing that MLFQ starves without it).
+// 0 disables the boost.  20 is the best period found by the tuning
+// experiment (report, Section 5.5).
 #ifndef MLFQ_BOOST_TICKS
-#define MLFQ_BOOST_TICKS 40
+#define MLFQ_BOOST_TICKS 20
+#endif
+
+// How a process earns its demotion.
+//  0: the original rule -- a process that uses a whole quantum in one go
+//     drops a level, one that sleeps first keeps its level.  A process that
+//     always sleeps just before the quantum (or the tick) runs out can keep
+//     the top queue forever.
+//  1: OSTEP's improved rule -- the CPU time a process uses at a level is
+//     added up across sleeps, measured with the time counter rather than by
+//     sampling ticks, and once it reaches the level's allotment (its quantum)
+//     the process drops a level however it spent the time.
+#ifndef MLFQ_STRICT
+#define MLFQ_STRICT     1
 #endif
 
 // ---- timer tick -----------------------------------------------------------
@@ -112,6 +126,8 @@ struct schedstat {
   int boost_ticks;      // MLFQ boost period
   int aging_ticks;      // priority aging threshold
   int tick_cycles;      // time-counter cycles per tick
+  int mlfq_strict;      // MLFQ demotion rule, see MLFQ_STRICT
+  uint64 seed;          // seed of the kernel's random number generator
   uint64 decisions;     // scheduling decisions taken
   uint64 cycles;        // time-counter cycles spent taking them
   uint64 switches;      // context switches into a user process

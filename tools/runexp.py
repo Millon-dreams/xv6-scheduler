@@ -34,7 +34,7 @@ PROC_FIELDS = ["workload", "pid", "kind", "tickets", "priority", "level",
                "wake_max_us", "nwake"]
 RUN_FIELDS = ["workload", "policy", "ncpu", "nproc", "units", "tick_cycles",
               "q0", "q1", "q2", "boost", "aging", "decisions", "cycles",
-              "switches", "elapsed_us"]
+              "switches", "elapsed_us", "strict", "seed"]
 
 
 def config(name, experiment, policy, cmds, cpus=1, **makevars):
@@ -45,55 +45,76 @@ def config(name, experiment, policy, cmds, cpus=1, **makevars):
 
 
 def experiments():
+    """Every configuration of the evaluation.  Runs of identical kernel
+    configuration and command are pooled by tools/analyze.py whatever
+    experiment they belong to (e.g. baseline-MLFQ's mix runs and
+    quanta-1-2-4's), so each setting is reported with one number."""
     ex = []
 
-    # E1: the four policies on the three fixed-work workloads.
+    # E1: the four policies on the three fixed-work workloads.  MLFQ's
+    # interactive latency depends on whether a boost falls inside a run,
+    # so every workload gets 10 runs.
     for p in POLICIES:
         ex.append(config(f"baseline-{p}", "baseline", p,
-                         [("cpu 4 6", 5), ("io 4 6", 5), ("mix 6 4", 5)]))
+                         [("cpu 4 6", 10), ("io 4 6", 10), ("mix 6 4", 10)]))
 
-    # E2: CPU share under each policy, and how fast lottery converges.
+    # E2: CPU share.  fair: equal entitlements (Jain's index on one CPU);
+    # lottery: tickets 1:2:3:4.  converge: lottery over shorter and longer
+    # runs (the 100-tick point is share-LOTTERY's runs).
     for p in POLICIES:
-        ex.append(config(f"share-{p}", "share", p, [("lottery 4 100", 3)]))
+        ex.append(config(f"share-{p}", "share", p,
+                         [("fair 4 100", 5),
+                          ("lottery 4 100", 10 if p == "LOTTERY" else 5)]))
     ex.append(config("converge-LOTTERY", "converge", "LOTTERY",
-                     [("lottery 4 10", 5), ("lottery 4 25", 5),
-                      ("lottery 4 50", 5), ("lottery 4 100", 5),
-                      ("lottery 4 200", 3)]))
+                     [("lottery 4 10", 10), ("lottery 4 25", 10),
+                      ("lottery 4 50", 10), ("lottery 4 200", 5)]))
 
     # E3: starvation under priority scheduling, with and without aging.
+    # 300 ticks is long enough for even the priority-20 child to age to the
+    # top at a threshold of 10 ticks.
     for a in [0, 2, 5, 10, 20]:
         ex.append(config(f"aging-{a}", "aging", "PRIORITY",
-                         [("prio 4 60", 3)], AGINGTICKS=a))
+                         [("prio 4 300", 5)], AGINGTICKS=a))
     for p in ["RR", "LOTTERY", "MLFQ"]:
-        ex.append(config(f"aging-{p}", "aging", p, [("prio 4 60", 2)]))
+        ex.append(config(f"aging-{p}", "aging", p, [("prio 4 300", 2)]))
 
     # E4: a 10 ms tick.  Boost and aging are scaled by 10 so that they cover
     # the same wall-clock time as with the default 0.1 s tick.
     for p in POLICIES:
         ex.append(config(f"tick10-{p}", "tick10", p,
-                         [("cpu 4 6", 3), ("io 4 6", 3), ("mix 6 4", 5)],
-                         TICKCYCLES=100000, BOOSTTICKS=400, AGINGTICKS=50))
+                         [("cpu 4 6", 5), ("io 4 6", 5), ("mix 6 4", 10)],
+                         TICKCYCLES=100000, BOOSTTICKS=200, AGINGTICKS=50))
 
     # E5: MLFQ quanta.
     for q in ["1 1 1", "1 2 4", "2 4 8", "1 4 16", "4 4 4"]:
         ex.append(config(f"quanta-{q.replace(' ', '-')}", "quanta", "MLFQ",
-                         [("mix 6 4", 3), ("phase 6 6", 3)], MLFQQUANTA=q))
+                         [("mix 6 4", 10), ("phase 6 6", 5)], MLFQQUANTA=q))
 
     # E6: MLFQ boost period.
     for b in [0, 5, 10, 20, 40, 80]:
         ex.append(config(f"boost-{b}", "boost", "MLFQ",
-                         [("phase 6 6", 3)], BOOSTTICKS=b))
+                         [("phase 6 6", 5)], BOOSTTICKS=b))
 
     # E7: three CPUs.
     for p in POLICIES:
         ex.append(config(f"smp3-{p}", "smp3", p,
-                         [("cpu 6 6", 3), ("mix 9 4", 3), ("lottery 6 100", 2)],
+                         [("cpu 6 6", 5), ("mix 9 4", 5), ("lottery 6 100", 5)],
                          cpus=3))
 
     # E8: cost of a scheduling decision against the number of processes.
     for p in POLICIES:
         ex.append(config(f"overhead-{p}", "overhead", p,
-                         [("cpu 2 6", 2), ("cpu 8 3", 2), ("cpu 16 2", 2)]))
+                         [("cpu 2 6", 5), ("cpu 8 3", 5), ("cpu 16 2", 5)]))
+
+    # E9: the MLFQ gaming attack, under the original demotion rule and under
+    # the rule that charges CPU time per level; and what the new rule costs
+    # interactive processes (mix under the original rule; the new rule's mix
+    # runs are baseline-MLFQ's).
+    for s in [0, 1]:
+        ex.append(config(f"game-strict{s}", "game", "MLFQ",
+                         [("game 6 60", 5)] + ([("mix 6 4", 10)] if s == 0 else []),
+                         MLFQSTRICT=s))
+    ex.append(config("game-RR", "game", "RR", [("game 6 60", 3)]))
 
     return ex
 

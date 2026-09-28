@@ -213,6 +213,9 @@ sched_initproc(struct proc *p)
   p->wake_max = 0;
   p->nwake = 0;
   p->woke = 0;
+  p->run_start = 0;
+  p->lvl_cyc = 0;
+  p->allot_done = 0;
 }
 
 // Mark p RUNNABLE and note when, so that the time it then spends waiting for
@@ -481,6 +484,7 @@ kwait(uint64 addr)
 static int mlfq_quantum[NMLFQ] = { MLFQ_Q0, MLFQ_Q1, MLFQ_Q2 };
 #endif
 
+#if !(SCHEDULER == SCHED_MLFQ && MLFQ_STRICT)
 static int
 quantum(struct proc *p)
 {
@@ -491,6 +495,17 @@ quantum(struct proc *p)
   return 1;
 #endif
 }
+#endif
+
+#if SCHEDULER == SCHED_MLFQ && MLFQ_STRICT
+// The CPU time a process may use at its level before it drops a level, in
+// cycles of the time counter.
+static uint64
+allotment(struct proc *p)
+{
+  return (uint64)mlfq_quantum[p->level] * TICK_CYCLES;
+}
+#endif
 
 #if SCHEDULER == SCHED_PRIORITY || SCHEDULER == SCHED_MLFQ
 // Is a the better candidate than b?  Both are RUNNABLE.  Ties are broken by
@@ -604,7 +619,7 @@ pickproc(struct cpu *c)
 static void
 runproc(struct cpu *c, struct proc *p)
 {
-  uint64 now = r_time(), waited;
+  uint64 now = r_time(), waited, ran;
 
   if(p->firstrun < 0){
     p->firstrun = ticks;        // response time: firstrun - ctime
@@ -628,13 +643,28 @@ runproc(struct cpu *c, struct proc *p)
   }
 
   p->state = RUNNING;
+  p->run_start = now;
   c->proc = p;
   c->switches++;
   swtch(&c->context, &p->context);
 
   // Process is done running for now.
   // It should have changed its p->state before coming back.
-  p->run_cyc += r_time() - now;
+  ran = r_time() - now;
+  p->run_cyc += ran;
+#if SCHEDULER == SCHED_MLFQ && MLFQ_STRICT
+  // Charge the time to the current level, whether the process used up its
+  // quantum, was preempted, or went to sleep; demote it once it has used
+  // the level's whole allotment.  Sleeping just before the quantum runs out
+  // therefore no longer keeps a process at the top.
+  p->lvl_cyc += ran;
+  if(p->allot_done || p->lvl_cyc >= allotment(p)){
+    if(p->level < NMLFQ - 1)
+      p->level++;
+    p->lvl_cyc = 0;
+    p->allot_done = 0;
+  }
+#endif
   c->proc = 0;
 }
 
@@ -714,12 +744,28 @@ sched_tick_proc(void)
   acquire(&p->lock);
   p->rtime++;
   p->quantum_used++;
+#if SCHEDULER == SCHED_MLFQ && MLFQ_STRICT
+  // The allotment is measured in CPU time, not in ticks: time used at this
+  // level before this dispatch plus the time since it.  A running process
+  // can only be stopped at a tick, so stop it now if running on to the next
+  // tick would take it past its allotment; otherwise a process dispatched
+  // part-way through a tick would overshoot by almost a whole tick.
+  // runproc() charges the time and demotes when the process gives the CPU
+  // back.
+  if(p->lvl_cyc + (r_time() - p->run_start) + TICK_CYCLES > allotment(p)){
+    expired = 1;
+    p->allot_done = 1;
+  } else {
+    expired = 0;
+  }
+#else
   expired = p->quantum_used >= quantum(p);
 #if SCHEDULER == SCHED_MLFQ
   // Used the whole quantum: drop one level.  A process that blocks before
   // its quantum runs out never gets here and so keeps its level.
   if(expired && p->level < NMLFQ - 1)
     p->level++;
+#endif
 #endif
   level = p->level;
   release(&p->lock);
@@ -766,9 +812,11 @@ sched_tick_all(void)
       p->stime++;
     }
 #if SCHEDULER == SCHED_MLFQ
-    if(boost && p->state != UNUSED && p->level != 0){
+    if(boost && p->state != UNUSED){
       p->level = 0;
       p->quantum_used = 0;
+      p->lvl_cyc = 0;
+      p->allot_done = 0;
     }
 #endif
     release(&p->lock);
@@ -1115,6 +1163,8 @@ getschedstat(uint64 addr)
   st.boost_ticks = MLFQ_BOOST_TICKS;
   st.aging_ticks = AGING_TICKS;
   st.tick_cycles = TICK_CYCLES;
+  st.mlfq_strict = MLFQ_STRICT;
+  st.seed = randseed();
   for(i = 0; i < NMLFQ; i++){
 #if SCHEDULER == SCHED_MLFQ
     st.quantum[i] = mlfq_quantum[i];

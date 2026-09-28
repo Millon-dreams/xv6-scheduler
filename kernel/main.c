@@ -24,6 +24,7 @@ main()
     kvminithart();   // turn on paging
     procinit();      // process table
     randinit();      // pseudo-random generator, for lottery scheduling
+    printf("random seed: %lu\n", randseed());
     trapinit();      // trap vectors
     trapinithart();  // install kernel trap vector
     plicinit();      // set up interrupt controller

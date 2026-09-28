@@ -35,7 +35,8 @@ Verified with `riscv64-linux-gnu-gcc` 13.3 and QEMU 8.2.2 on Ubuntu 24.04
 | `SCHEDULER` | `RR` | `RR`, `PRIORITY`, `LOTTERY` or `MLFQ` |
 | `CPUS` | `3` | CPUs qemu gives the guest (`CPUS=1` for clean comparisons) |
 | `TICKCYCLES` | `1000000` | time-counter cycles per tick; 10 MHz, so this is 0.1 s. `TICKCYCLES=100000` gives a 10 ms tick |
-| `BOOSTTICKS` | `40` | MLFQ: ticks between boosts to the top queue, `0` disables it |
+| `BOOSTTICKS` | `20` | MLFQ: ticks between boosts to the top queue, `0` disables it (20 was the best period in the tuning experiment) |
+| `MLFQSTRICT` | `1` | MLFQ demotion rule: `1` = charge CPU time per level across sleeps, measured with the time counter; `0` = the original per-quantum rule, which can be gamed |
 | `AGINGTICKS` | `5` | PRIORITY: ticks of waiting before a process ages one level, `0` disables aging |
 | `MLFQQUANTA` | `1 2 4` | MLFQ: quantum of levels 0, 1 and 2, in ticks |
 
@@ -90,13 +91,25 @@ of starvation and not a permanent promotion.
 **Lottery.** `tickets`, default 10, inherited on `fork()`, set by
 `settickets()`. One pass adds up the tickets of all `RUNNABLE` processes, then
 `randn(total)` draws a winner and a second pass finds it. The draw happens with
-no `p->lock` held. Because processes can come and go between the two passes,
-the last `RUNNABLE` process seen is used as a fallback.
+no `p->lock` held; the generator (xorshift64\*, `kernel/rand.c`) has one state
+for all CPUs, protected by its own `rand_lock`. It is seeded once per boot from
+the time counter, mixed with splitmix64; the seed is printed at boot and
+reported by `getschedstat()`, so every run records it. Because processes can
+come and go between the two passes, the last `RUNNABLE` process seen is used
+as a fallback.
 
 **MLFQ.** Three queues with quanta of 1, 2 and 4 ticks (`MLFQQUANTA`). New
-processes start in the top queue. A process that uses its whole quantum drops
-one level; one that blocks first never reaches that code and so keeps its
-level. Every `BOOSTTICKS` ticks every process returns to the top queue.
+processes start in the top queue, and every `BOOSTTICKS` ticks every process
+returns to the top queue.
+
+Demotion follows OSTEP's improved rule (`MLFQSTRICT=1`, the default): the CPU
+time a process uses at its level is added up across sleeps in `lvl_cyc`,
+measured with the time counter in `runproc()`, and once it reaches the level's
+allotment (its quantum) the process drops a level, however it spent the time.
+The original rule (`MLFQSTRICT=0`) — a process that uses a whole quantum in
+one go drops a level, one that blocks first keeps it — can be gamed: a process
+that always sleeps just before the timer tick is never charged a tick and
+keeps the top queue forever. `schedtest game` demonstrates it.
 
 One addition to the design in the abstract: when the running process is below
 the top queue and some process is waiting in a queue above it,
@@ -180,8 +193,11 @@ Fixed-duration workloads — the third argument is how many ticks to run. Every
 child stops at the same tick, so the CPU each one gets is decided by the policy
 and not by the work handed out. These are the CPU-share experiments:
 
+* `fair` — children with equal tickets and priorities (Jain's index on one CPU)
 * `lottery` — children with 1x, 2x, 3x … the default tickets
 * `prio` — children with priorities spread over 0 (highest) to 20 (lowest)
+* `game` — half CPU-bound, half *gamers* that compute for about 0.4 tick and
+  sleep until the next tick, so they never hold the CPU when the timer fires
 
 A workload whose behaviour changes, for the MLFQ boost:
 
@@ -207,8 +223,8 @@ on; adjust it if a run is too short to measure or too slow to sit through.
 ## Reproducing the evaluation
 
 ```bash
-python3 tools/runexp.py            # all 40 configurations, ~20 minutes
-python3 tools/runexp.py --list     # the experiments: baseline share converge aging tick10 quanta boost smp3 overhead
+python3 tools/runexp.py            # all 43 configurations, about an hour
+python3 tools/runexp.py --list     # the experiments: baseline share converge aging tick10 quanta boost smp3 overhead game
 python3 tools/runexp.py boost      # just one of them
 python3 tools/analyze.py           # results/*.csv -> report/figures/*.png + numbers.json
 python3 tools/design_figure.py     # the design overview figure
@@ -219,7 +235,9 @@ NODE_PATH=~/docxgen/node_modules node report/build_report.js   # the report
 types each `schedtest -c ...` command at the shell and sends the next one as
 soon as the prompt returns. It writes `results/procs.csv` (one row per child),
 `results/runs.csv` (one row per run; `(config, run)` identifies a run) and the
-full console output of every boot in `results/raw/`. The report generator needs
+full console output of every boot in `results/raw/`. `analyze.py` pools the
+runs of identical kernel configuration and command, whichever experiment they
+were run for, so each setting is reported with one number. The report generator needs
 the `docx` npm package; LibreOffice converts the result to PDF.
 
 The measured results, figures and their discussion are in

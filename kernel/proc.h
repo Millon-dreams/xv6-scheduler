@@ -141,4 +141,9 @@ struct proc {
   uint64 wake_max;             // longest single wakeup-to-run delay
   int nwake;                   // wakeups from sleep that led to a dispatch
   int woke;                    // became RUNNABLE via wakeup(), not yield()
+
+  uint64 run_start;            // time counter when last dispatched
+  uint64 lvl_cyc;              // MLFQ: CPU time used at the current level,
+                               // across sleeps (MLFQ_STRICT)
+  int allot_done;              // MLFQ: allotment used up at the last tick
 };

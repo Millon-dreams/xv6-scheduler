@@ -2,6 +2,7 @@
 xv6 kernel is booting
 scheduler: LOTTERY, tick = 1000000 cycles
 
+random seed: 1610053
 init: starting sh
 $ ps
 scheduler LOTTERY   cpus 1   uptime 1 ticks   runnable 1
@@ -12,208 +13,532 @@ PID  PPID  NAME      STATE   PRI EPRI TKTS  LVL CTIME  RESP  RUN   WAIT  SLEEP  
 $ schedtest -c cpu 2 6
 scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
 workload cpu, 2 processes, 6 units of work each
+random seed 1610053
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-5    cpu   10   10  0   6    8    2    4    4    0     5      48.205
-6    cpu   10   10  0   6    10   0    4    6    0     7      51.794
+5    cpu   10   10  0   6    8    3    4    4    0     5      50.146
+6    cpu   10   10  0   6    10   0    4    6    0     7      49.853
 (times in ticks; SHARE from the time counter)
 
 averages over 2 processes, from the time counter (ms)
-  turnaround      866.104
-  waiting         389.555
-  response        51.707
+  turnaround      880.953
+  waiting         403.387
+  response        100.743
   longest wait 4 ticks (starvation)
-  fairness over 2 cpu-bound processes: equal share 0.998, per ticket 0.998
+  fairness over 2 cpu-bound processes: equal share 0.999, per ticket 0.999
 
-scheduling overhead: 75 decisions, 48 context switches
-  per decision 512.520 cycles = 51.252 us
-@P,cpu,5,cpu,10,10,0,6,1,3,9,4,4,0,5,769863,103267,400986,304052,0,0,0
-@P,cpu,6,cpu,10,10,0,6,1,1,11,6,4,0,7,962345,146,430833,475058,0,0,0
-@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,40,5,75,38439,48,1002045
+scheduling overhead: 77 decisions, 49 context switches
+  per decision 572.532 cycles = 57.253 us
+@P,cpu,5,cpu,10,10,0,6,1,4,9,4,4,0,5,797736,201301,401109,301914,0,0,0
+@P,cpu,6,cpu,10,10,0,6,1,1,11,6,4,0,7,964169,186,398769,504861,0,0,0
+@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,20,5,77,44085,49,1006471,1,1610053
 $ schedtest -c cpu 2 6
 scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 12 ticks up
 workload cpu, 2 processes, 6 units of work each
+random seed 1610053
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-8    cpu   10   10  0   6    9    1    5    4    0     5      44.496
-9    cpu   10   10  0   6    8    0    3    5    0     6      55.503
+8    cpu   10   10  0   6    10   0    4    6    0     7      51.194
+9    cpu   10   10  0   6    9    1    5    4    0     5      48.805
 (times in ticks; SHARE from the time counter)
 
 averages over 2 processes, from the time counter (ms)
-  turnaround      883.990
-  waiting         400.461
-  response        44.901
+  turnaround      919.584
+  waiting         444.015
+  response        1.081
   longest wait 5 ticks (starvation)
-  fairness over 2 cpu-bound processes: equal share 0.988, per ticket 0.988
+  fairness over 2 cpu-bound processes: equal share 0.999, per ticket 0.999
 
-scheduling overhead: 79 decisions, 49 context switches
-  per decision 487.670 cycles = 48.767 us
-@P,cpu,8,cpu,10,10,0,6,13,14,22,4,5,0,5,974947,89657,393047,499537,0,0,0
-@P,cpu,9,cpu,10,10,0,6,13,13,21,5,3,0,6,793033,145,490284,301385,0,0,0
-@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,40,5,79,38526,49,1019768
-$ schedtest -c cpu 8 3
-scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 24 ticks up
-workload cpu, 8 processes, 3 units of work each
+scheduling overhead: 79 decisions, 48 context switches
+  per decision 490.962 cycles = 49.096 us
+@P,cpu,8,cpu,10,10,0,6,12,12,22,6,4,0,7,959165,383,421070,484387,0,0,0
+@P,cpu,9,cpu,10,10,0,6,12,13,21,4,5,0,5,880002,1780,401427,403642,0,0,0
+@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,20,5,79,38786,48,1003957,1,1610053
+$ schedtest -c cpu 2 6
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 23 ticks up
+workload cpu, 2 processes, 6 units of work each
+random seed 1610053
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-11   cpu   10   10  0   3    15   7    13   2    0     3      12.375
-12   cpu   10   10  0   3    8    1    6    2    0     3      12.374
-13   cpu   10   10  0   3    17   10   14   3    0     4      14.277
-14   cpu   10   10  0   3    18   14   16   2    0     3      10.560
-15   cpu   10   10  0   3    16   3    14   2    0     3      12.352
-16   cpu   10   10  0   3    11   2    9    2    0     3      12.369
-17   cpu   10   10  0   3    17   6    15   2    0     3      12.369
-18   cpu   10   10  0   3    18   0    15   3    0     4      13.320
+11   cpu   10   10  0   6    7    0    2    5    0     6      47.535
+12   cpu   10   10  0   6    10   1    5    5    0     6      52.464
+(times in ticks; SHARE from the time counter)
+
+averages over 2 processes, from the time counter (ms)
+  turnaround      782.207
+  waiting         330.427
+  response        4.180
+  longest wait 5 ticks (starvation)
+  fairness over 2 cpu-bound processes: equal share 0.997, per ticket 0.997
+
+scheduling overhead: 77 decisions, 48 context switches
+  per decision 518.181 cycles = 51.818 us
+@P,cpu,11,cpu,10,10,0,6,23,23,30,5,2,0,6,652718,278,409057,201325,0,0,0
+@P,cpu,12,cpu,10,10,0,6,23,24,33,5,5,0,6,911697,8082,451467,459529,0,0,0
+@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,20,5,77,39900,48,953033,1,1610053
+$ schedtest -c cpu 2 6
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 34 ticks up
+workload cpu, 2 processes, 6 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+14   cpu   10   10  0   6    5    1    1    4    0     5      49.218
+15   cpu   10   10  0   6    9    0    4    5    0     6      50.781
+(times in ticks; SHARE from the time counter)
+
+averages over 2 processes, from the time counter (ms)
+  turnaround      704.087
+  waiting         259.044
+  response        32.403
+  longest wait 4 ticks (starvation)
+  fairness over 2 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 74 decisions, 47 context switches
+  per decision 464.878 cycles = 46.487 us
+@P,cpu,14,cpu,10,10,0,6,34,35,39,4,1,0,5,509970,64663,401092,64830,0,0,0
+@P,cpu,15,cpu,10,10,0,6,34,34,43,5,4,0,6,898205,142,413827,453259,0,0,0
+@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,20,5,74,34401,47,939247,1,1610053
+$ schedtest -c cpu 2 6
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 44 ticks up
+workload cpu, 2 processes, 6 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+17   cpu   10   10  0   6    9    3    5    4    0     5      46.819
+18   cpu   10   10  0   6    8    0    3    5    0     6      53.180
+(times in ticks; SHARE from the time counter)
+
+averages over 2 processes, from the time counter (ms)
+  turnaround      825.609
+  waiting         377.679
+  response        118.457
+  longest wait 5 ticks (starvation)
+  fairness over 2 cpu-bound processes: equal share 0.995, per ticket 0.995
+
+scheduling overhead: 78 decisions, 48 context switches
+  per decision 470.615 cycles = 47.061 us
+@P,cpu,17,cpu,10,10,0,6,44,47,53,4,5,0,5,903258,236771,384613,454010,0,0,0
+@P,cpu,18,cpu,10,10,0,6,44,44,52,5,3,0,6,747959,144,436868,301348,0,0,0
+@S,cpu,LOTTERY,1,2,6,1000000,1,1,1,20,5,78,36708,48,951094,1,1610053
+$ schedtest -c cpu 8 3
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 54 ticks up
+workload cpu, 8 processes, 3 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+20   cpu   10   10  0   3    17   12   15   2    0     3      12.699
+21   cpu   10   10  0   3    11   4    9    2    0     3      12.726
+22   cpu   10   10  0   3    9    5    7    2    0     3      12.727
+23   cpu   10   10  0   3    18   3    14   4    0     5      12.804
+24   cpu   10   10  0   3    9    0    7    2    0     3      12.305
+25   cpu   10   10  0   3    15   10   13   2    0     3      12.723
+26   cpu   10   10  0   3    15   11   13   2    0     3      11.281
+27   cpu   10   10  0   3    9    1    7    2    0     3      12.731
 (times in ticks; SHARE from the time counter)
 
 averages over 8 processes, from the time counter (ms)
-  turnaround      1530.245
-  waiting         1298.330
-  response        525.965
+  turnaround      1334.395
+  waiting         1107.156
+  response        574.878
+  longest wait 15 ticks (starvation)
+  fairness over 8 cpu-bound processes: equal share 0.998, per ticket 0.998
+
+scheduling overhead: 242 decisions, 165 context switches
+  per decision 449.801 cycles = 44.980 us
+@P,cpu,20,cpu,10,10,0,3,55,67,72,2,15,0,3,1733524,1198885,200183,1500161,0,0,0
+@P,cpu,21,cpu,10,10,0,3,55,59,66,2,9,0,3,1120939,395932,200608,897699,0,0,0
+@P,cpu,22,cpu,10,10,0,3,55,60,64,2,7,0,3,982858,496281,200631,758449,0,0,0
+@P,cpu,23,cpu,10,10,0,3,55,58,73,4,14,0,5,1827512,295325,201837,1598767,0,0,0
+@P,cpu,24,cpu,10,10,0,3,55,55,64,2,7,0,3,958797,495,193984,735286,0,0,0
+@P,cpu,25,cpu,10,10,0,3,55,65,70,2,13,0,3,1579284,997593,200574,1349439,0,0,0
+@P,cpu,26,cpu,10,10,0,3,55,66,70,2,13,0,3,1549820,1120474,177833,1321135,0,0,0
+@P,cpu,27,cpu,10,10,0,3,55,56,64,2,7,0,3,922427,94042,200698,696313,0,0,0
+@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,20,5,242,108852,165,1963088,1,1610053
+$ schedtest -c cpu 8 3
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 76 ticks up
+workload cpu, 8 processes, 3 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+29   cpu   10   10  0   3    18   16   16   2    0     3      10.637
+30   cpu   10   10  0   3    8    6    6    2    0     3      13.315
+31   cpu   10   10  0   3    13   5    11   2    0     3      9.790
+32   cpu   10   10  0   3    10   8    8    2    0     3      11.306
+33   cpu   10   10  0   3    16   11   14   2    0     3      13.324
+34   cpu   10   10  0   3    18   14   16   2    0     3      12.946
+35   cpu   10   10  0   3    16   0    13   3    0     4      13.670
+36   cpu   10   10  0   3    14   2    11   3    0     4      15.008
+(times in ticks; SHARE from the time counter)
+
+averages over 8 processes, from the time counter (ms)
+  turnaround      1369.277
+  waiting         1145.053
+  response        704.497
   longest wait 16 ticks (starvation)
+  fairness over 8 cpu-bound processes: equal share 0.983, per ticket 0.983
+
+scheduling overhead: 339 decisions, 220 context switches
+  per decision 445.150 cycles = 44.515 us
+@P,cpu,29,cpu,10,10,0,3,76,92,94,2,16,0,3,1775058,1551618,160086,1551679,0,0,0
+@P,cpu,30,cpu,10,10,0,3,76,82,84,2,6,0,3,732318,507826,200398,508038,0,0,0
+@P,cpu,31,cpu,10,10,0,3,76,81,89,2,11,0,3,1284820,407474,147351,1062540,0,0,0
+@P,cpu,32,cpu,10,10,0,3,76,84,86,2,8,0,3,961832,738647,170160,738674,0,0,0
+@P,cpu,33,cpu,10,10,0,3,76,87,92,2,14,0,3,1531662,1009070,200537,1310031,0,0,0
+@P,cpu,34,cpu,10,10,0,3,76,90,94,2,16,0,3,1802918,1315253,194843,1579711,0,0,0
+@P,cpu,35,cpu,10,10,0,3,76,76,92,3,13,0,4,1550758,343,205734,1325737,0,0,0
+@P,cpu,36,cpu,10,10,0,3,76,78,90,3,11,0,4,1314847,105744,225872,1084014,0,0,0
+@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,20,5,339,150906,220,1959182,1,1610053
+$ schedtest -c cpu 8 3
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 98 ticks up
+workload cpu, 8 processes, 3 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+38   cpu   10   10  0   3    18   4    16   2    0     3      13.424
+39   cpu   10   10  0   3    15   6    13   2    0     3      13.416
+40   cpu   10   10  0   3    18   3    14   4    0     5      13.809
+41   cpu   10   10  0   3    15   7    13   2    0     3      13.416
+42   cpu   10   10  0   3    12   0    10   2    0     3      8.955
+43   cpu   10   10  0   3    16   8    14   2    0     3      13.411
+44   cpu   10   10  0   3    16   2    14   2    0     3      10.164
+45   cpu   10   10  0   3    18   14   16   2    0     3      13.402
+(times in ticks; SHARE from the time counter)
+
+averages over 8 processes, from the time counter (ms)
+  turnaround      1599.781
+  waiting         1374.000
+  response        494.255
+  longest wait 16 ticks (starvation)
+  fairness over 8 cpu-bound processes: equal share 0.981, per ticket 0.981
+
+scheduling overhead: 335 decisions, 218 context switches
+  per decision 444.361 cycles = 44.436 us
+@P,cpu,38,cpu,10,10,0,3,98,102,116,2,16,0,3,1793076,335772,200685,1562500,0,0,0
+@P,cpu,39,cpu,10,10,0,3,98,104,113,2,13,0,3,1463297,536539,200561,1238841,0,0,0
+@P,cpu,40,cpu,10,10,0,3,98,101,116,4,14,0,5,1762905,235153,206445,1533839,0,0,0
+@P,cpu,41,cpu,10,10,0,3,98,105,113,2,13,0,3,1487233,636626,200563,1262937,0,0,0
+@P,cpu,42,cpu,10,10,0,3,98,98,110,2,10,0,3,1227583,577,133880,1004262,0,0,0
+@P,cpu,43,cpu,10,10,0,3,98,106,114,2,14,0,3,1637034,736758,200500,1410451,0,0,0
+@P,cpu,44,cpu,10,10,0,3,98,100,114,2,14,0,3,1610789,134323,151950,1387063,0,0,0
+@P,cpu,45,cpu,10,10,0,3,98,112,116,2,16,0,3,1816332,1338289,200352,1592104,0,0,0
+@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,20,5,335,148861,218,1971596,1,1610053
+$ schedtest -c cpu 8 3
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 120 ticks up
+workload cpu, 8 processes, 3 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+47   cpu   10   10  0   3    9    4    7    2    0     3      14.316
+48   cpu   10   10  0   3    18   13   16   2    0     3      12.425
+49   cpu   10   10  0   3    17   5    14   3    0     4      14.220
+50   cpu   10   10  0   3    8    0    6    2    0     3      10.337
+51   cpu   10   10  0   3    5    1    3    2    0     3      14.306
+52   cpu   10   10  0   3    12   9    10   2    0     3      12.685
+53   cpu   10   10  0   3    16   3    13   3    0     4      10.806
+54   cpu   10   10  0   3    15   12   13   2    0     3      10.901
+(times in ticks; SHARE from the time counter)
+
+averages over 8 processes, from the time counter (ms)
+  turnaround      1248.512
+  waiting         1024.286
+  response        554.184
+  longest wait 16 ticks (starvation)
+  fairness over 8 cpu-bound processes: equal share 0.984, per ticket 0.984
+
+scheduling overhead: 234 decisions, 159 context switches
+  per decision 428.542 cycles = 42.854 us
+@P,cpu,47,cpu,10,10,0,3,120,124,129,2,7,0,3,871446,347116,200693,648053,0,0,0
+@P,cpu,48,cpu,10,10,0,3,120,133,138,2,16,0,3,1804113,1250049,174194,1577583,0,0,0
+@P,cpu,49,cpu,10,10,0,3,120,125,137,3,14,0,4,1677109,476205,199345,1451697,0,0,0
+@P,cpu,50,cpu,10,10,0,3,120,120,128,2,6,0,3,825835,669,144921,603165,0,0,0
+@P,cpu,51,cpu,10,10,0,3,120,121,125,2,3,0,3,469315,45659,200552,246450,0,0,0
+@P,cpu,52,cpu,10,10,0,3,120,129,132,2,10,0,3,1196818,870959,177831,971339,0,0,0
+@P,cpu,53,cpu,10,10,0,3,120,123,136,3,13,0,4,1622143,246069,151492,1398869,0,0,0
+@P,cpu,54,cpu,10,10,0,3,120,132,135,2,13,0,3,1521318,1196744,152828,1297129,0,0,0
+@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,20,5,234,100279,159,1925952,1,1610053
+$ schedtest -c cpu 8 3
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 141 ticks up
+workload cpu, 8 processes, 3 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+56   cpu   10   10  0   3    16   2    14   2    0     3      12.971
+57   cpu   10   10  0   3    10   1    8    2    0     3      12.977
+58   cpu   10   10  0   3    14   5    12   2    0     3      12.983
+59   cpu   10   10  0   3    18   6    15   3    0     4      12.990
+60   cpu   10   10  0   3    11   0    9    2    0     3      12.693
+61   cpu   10   10  0   3    17   15   15   2    0     3      10.883
+62   cpu   10   10  0   3    11   8    9    2    0     3      10.779
+63   cpu   10   10  0   3    18   12   15   3    0     4      13.719
+(times in ticks; SHARE from the time counter)
+
+averages over 8 processes, from the time counter (ms)
+  turnaround      1486.746
+  waiting         1257.511
+  response        611.278
+  longest wait 15 ticks (starvation)
   fairness over 8 cpu-bound processes: equal share 0.993, per ticket 0.993
 
-scheduling overhead: 267 decisions, 178 context switches
-  per decision 457.149 cycles = 45.714 us
-@P,cpu,11,cpu,10,10,0,3,24,31,39,2,13,0,3,1521188,687330,200546,1289318,0,0,0
-@P,cpu,12,cpu,10,10,0,3,24,25,32,2,6,0,3,818047,85308,200520,587014,0,0,0
-@P,cpu,13,cpu,10,10,0,3,24,34,41,3,14,0,4,1721723,988334,231355,1489721,0,0,0
-@P,cpu,14,cpu,10,10,0,3,24,38,42,2,16,0,3,1850175,1389293,171135,1619517,0,0,0
-@P,cpu,15,cpu,10,10,0,3,24,27,40,2,14,0,3,1619219,285649,200170,1389639,0,0,0
-@P,cpu,16,cpu,10,10,0,3,24,26,35,2,9,0,3,1125560,185270,200445,887503,0,0,0
-@P,cpu,17,cpu,10,10,0,3,24,30,41,2,15,0,3,1720311,586358,200435,1489820,0,0,0
-@P,cpu,18,cpu,10,10,0,3,24,24,42,3,15,0,4,1865737,177,215855,1634109,0,0,0
-@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,40,5,267,122059,178,2005182
-$ schedtest -c cpu 8 3
-scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 46 ticks up
-workload cpu, 8 processes, 3 units of work each
-
-PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-20   cpu   10   10  0   3    18   13   16   2    0     3      10.237
-21   cpu   10   10  0   3    19   5    15   4    0     5      14.592
-22   cpu   10   10  0   3    16   4    14   2    0     3      11.323
-23   cpu   10   10  0   3    8    3    6    2    0     3      13.265
-24   cpu   10   10  0   3    15   1    13   2    0     3      13.245
-25   cpu   10   10  0   3    17   10   14   3    0     4      14.401
-26   cpu   10   10  0   3    10   0    8    2    0     3      9.664
-27   cpu   10   10  0   3    13   2    11   2    0     3      13.269
-(times in ticks; SHARE from the time counter)
-
-averages over 8 processes, from the time counter (ms)
-  turnaround      1443.694
-  waiting         1212.028
-  response        443.788
-  longest wait 16 ticks (starvation)
-  fairness over 8 cpu-bound processes: equal share 0.980, per ticket 0.980
-
-scheduling overhead: 314 decisions, 206 context switches
-  per decision 457.414 cycles = 45.741 us
-@P,cpu,20,cpu,10,10,0,3,46,59,64,2,16,0,3,1836875,1281389,154746,1598081,0,0,0
-@P,cpu,21,cpu,10,10,0,3,46,51,65,4,15,0,5,1863659,448225,220579,1632364,0,0,0
-@P,cpu,22,cpu,10,10,0,3,46,50,62,2,14,0,3,1611646,347796,171164,1380385,0,0,0
-@P,cpu,23,cpu,10,10,0,3,46,49,54,2,6,0,3,778217,247315,200514,548369,0,0,0
-@P,cpu,24,cpu,10,10,0,3,46,47,61,2,13,0,3,1480243,46464,200216,1250785,0,0,0
-@P,cpu,25,cpu,10,10,0,3,46,56,63,3,14,0,4,1666765,1032312,217682,1433866,0,0,0
-@P,cpu,26,cpu,10,10,0,3,46,46,56,2,8,0,3,1031749,260,146082,803062,0,0,0
-@P,cpu,27,cpu,10,10,0,3,46,48,59,2,11,0,3,1280400,146545,200578,1049310,0,0,0
-@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,40,5,314,143628,206,2015391
+scheduling overhead: 335 decisions, 219 context switches
+  per decision 449.638 cycles = 44.963 us
+@P,cpu,56,cpu,10,10,0,3,142,144,158,2,14,0,3,1634100,197099,200371,1401918,0,0,0
+@P,cpu,57,cpu,10,10,0,3,142,143,152,2,8,0,3,1027548,96660,200467,799630,0,0,0
+@P,cpu,58,cpu,10,10,0,3,142,147,156,2,12,0,3,1427382,497862,200553,1200857,0,0,0
+@P,cpu,59,cpu,10,10,0,3,142,148,160,3,15,0,4,1828458,598070,200671,1601564,0,0,0
+@P,cpu,60,cpu,10,10,0,3,142,142,153,2,9,0,3,1199725,503,196071,972996,0,0,0
+@P,cpu,61,cpu,10,10,0,3,142,157,159,2,15,0,3,1763873,1501490,168114,1533677,0,0,0
+@P,cpu,62,cpu,10,10,0,3,142,150,153,2,9,0,3,1168747,798494,166516,933298,0,0,0
+@P,cpu,63,cpu,10,10,0,3,142,154,160,3,15,0,4,1844137,1200047,211927,1616147,0,0,0
+@S,cpu,LOTTERY,1,8,3,1000000,1,1,1,20,5,335,150629,219,1998326,1,1610053
 $ schedtest -c cpu 16 2
-scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 68 ticks up
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 164 ticks up
 workload cpu, 16 processes, 2 units of work each
+random seed 1610053
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-29   cpu   10   10  0   2    17   4    16   1    0     2      5.577
-30   cpu   10   10  0   2    8    6    7    1    0     2      5.558
-31   cpu   10   10  0   2    15   10   14   1    0     2      5.587
-32   cpu   10   10  0   2    8    3    6    2    0     3      7.897
-33   cpu   10   10  0   2    18   14   17   1    0     2      5.578
-34   cpu   10   10  0   2    25   23   23   2    0     3      6.837
-35   cpu   10   10  0   2    23   0    20   3    0     4      7.924
-36   cpu   10   10  0   2    21   12   19   2    0     3      8.289
-37   cpu   10   10  0   2    23   8    21   2    0     3      5.409
-38   cpu   10   10  0   2    13   9    12   1    0     2      5.575
-39   cpu   10   10  0   2    3    1    2    1    0     2      5.578
-40   cpu   10   10  0   2    25   19   24   1    0     2      5.580
-41   cpu   10   10  0   2    20   11   19   1    0     2      5.575
-42   cpu   10   10  0   2    22   16   20   2    0     3      6.721
-43   cpu   10   10  0   2    23   2    21   2    0     3      7.988
-44   cpu   10   10  0   2    21   13   19   2    0     3      4.319
+65   cpu   10   10  0   2    24   9    22   2    0     3      7.996
+66   cpu   10   10  0   2    15   5    13   2    0     3      7.620
+67   cpu   10   10  0   2    22   12   20   2    0     3      5.673
+68   cpu   10   10  0   2    19   14   18   1    0     2      5.471
+69   cpu   10   10  0   2    12   10   11   1    0     2      5.470
+70   cpu   10   10  0   2    22   2    20   2    0     3      7.873
+71   cpu   10   10  0   2    11   1    10   1    0     2      5.465
+72   cpu   10   10  0   2    20   18   19   1    0     2      5.463
+73   cpu   10   10  0   2    8    3    7    1    0     2      5.469
+74   cpu   10   10  0   2    24   11   22   2    0     3      8.092
+75   cpu   10   10  0   2    6    4    5    1    0     2      5.470
+76   cpu   10   10  0   2    24   16   21   3    0     4      6.987
+77   cpu   10   10  0   2    23   0    21   2    0     3      6.966
+78   cpu   10   10  0   2    19   13   18   1    0     2      5.470
+79   cpu   10   10  0   2    21   15   20   1    0     2      5.035
+80   cpu   10   10  0   2    23   7    22   1    0     2      5.470
 (times in ticks; SHARE from the time counter)
 
 averages over 16 processes, from the time counter (ms)
-  turnaround      1754.424
-  waiting         1598.390
-  response        877.322
-  longest wait 24 ticks (starvation)
+  turnaround      1862.684
+  waiting         1712.304
+  response        867.245
+  longest wait 22 ticks (starvation)
+  fairness over 16 cpu-bound processes: equal share 0.970, per ticket 0.970
+
+scheduling overhead: 476 decisions, 341 context switches
+  per decision 407.172 cycles = 40.717 us
+@P,cpu,65,cpu,10,10,0,2,164,173,188,2,22,0,3,2416449,885133,146568,2266321,0,0,0
+@P,cpu,66,cpu,10,10,0,2,164,169,179,2,13,0,3,1495007,483777,139682,1347361,0,0,0
+@P,cpu,67,cpu,10,10,0,2,164,176,186,2,20,0,3,2243288,1234610,103988,2094268,0,0,0
+@P,cpu,68,cpu,10,10,0,2,164,178,183,1,18,0,2,1984233,1386558,100292,1835929,0,0,0
+@P,cpu,69,cpu,10,10,0,2,164,174,176,1,11,0,2,1234124,984860,100267,1085218,0,0,0
+@P,cpu,70,cpu,10,10,0,2,164,166,186,2,20,0,3,2197417,182226,144315,2044645,0,0,0
+@P,cpu,71,cpu,10,10,0,2,164,165,175,1,10,0,2,1137335,81847,100182,984685,0,0,0
+@P,cpu,72,cpu,10,10,0,2,164,182,184,1,19,0,2,2035935,1787714,100146,1887943,0,0,0
+@P,cpu,73,cpu,10,10,0,2,164,167,172,1,7,0,2,836590,282196,100257,683414,0,0,0
+@P,cpu,74,cpu,10,10,0,2,164,175,188,2,22,0,3,2416299,1137142,148320,2267029,0,0,0
+@P,cpu,75,cpu,10,10,0,2,164,168,170,1,5,0,2,636917,382311,100259,482509,0,0,0
+@P,cpu,76,cpu,10,10,0,2,164,180,188,3,21,0,4,2411387,1586186,128080,2260776,0,0,0
+@P,cpu,77,cpu,10,10,0,2,164,164,187,2,21,0,3,2314655,523,127683,2160693,0,0,0
+@P,cpu,78,cpu,10,10,0,2,164,177,183,1,18,0,2,1934874,1284855,100271,1786783,0,0,0
+@P,cpu,79,cpu,10,10,0,2,164,179,185,1,20,0,2,2143666,1493462,92292,1995220,0,0,0
+@P,cpu,80,cpu,10,10,0,2,164,171,187,1,22,0,2,2364774,682524,100273,2214067,0,0,0
+@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,20,5,476,193814,341,2657240,1,1610053
+$ schedtest -c cpu 16 2
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 194 ticks up
+workload cpu, 16 processes, 2 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+82   cpu   10   10  0   2    8    3    7    1    0     2      5.993
+83   cpu   10   10  0   2    13   0    10   3    0     4      7.094
+84   cpu   10   10  0   2    5    2    4    1    0     2      5.995
+85   cpu   10   10  0   2    19   16   18   1    0     2      5.992
+86   cpu   10   10  0   2    11   9    10   1    0     2      5.988
+87   cpu   10   10  0   2    20   14   18   2    0     3      4.303
+88   cpu   10   10  0   2    22   21   21   1    0     2      5.997
+89   cpu   10   10  0   2    24   1    23   1    0     2      5.995
+90   cpu   10   10  0   2    14   12   13   1    0     2      5.997
+91   cpu   10   10  0   2    10   7    9    1    0     2      5.975
+92   cpu   10   10  0   2    23   15   21   2    0     3      6.629
+93   cpu   10   10  0   2    10   6    9    1    0     2      5.995
+94   cpu   10   10  0   2    24   8    21   3    0     4      8.735
+95   cpu   10   10  0   2    18   13   17   1    0     2      4.144
+96   cpu   10   10  0   2    24   11   22   2    0     3      6.467
+97   cpu   10   10  0   2    19   5    17   2    0     3      8.692
+(times in ticks; SHARE from the time counter)
+
+averages over 16 processes, from the time counter (ms)
+  turnaround      1630.424
+  waiting         1479.819
+  response        833.512
+  longest wait 23 ticks (starvation)
+  fairness over 16 cpu-bound processes: equal share 0.966, per ticket 0.966
+
+scheduling overhead: 417 decisions, 303 context switches
+  per decision 403.839 cycles = 40.383 us
+@P,cpu,82,cpu,10,10,0,2,194,197,202,1,7,0,2,768667,218823,100243,620045,0,0,0
+@P,cpu,83,cpu,10,10,0,2,194,194,207,3,10,0,4,1253004,2016,118655,1103492,0,0,0
+@P,cpu,84,cpu,10,10,0,2,194,196,199,1,4,0,2,467652,118231,100286,318813,0,0,0
+@P,cpu,85,cpu,10,10,0,2,194,210,213,1,18,0,2,1875030,1523072,100237,1723648,0,0,0
+@P,cpu,86,cpu,10,10,0,2,194,203,205,1,10,0,2,1070598,820692,100170,920907,0,0,0
+@P,cpu,87,cpu,10,10,0,2,194,208,214,2,18,0,3,2013528,1370725,71984,1852253,0,0,0
+@P,cpu,88,cpu,10,10,0,2,194,215,216,1,21,0,2,2174473,2024137,100309,2024111,0,0,0
+@P,cpu,89,cpu,10,10,0,2,194,195,218,1,23,0,2,2420630,17202,100273,2272448,0,0,0
+@P,cpu,90,cpu,10,10,0,2,194,206,208,1,13,0,2,1370198,1120984,100313,1221269,0,0,0
+@P,cpu,91,cpu,10,10,0,2,194,201,204,1,9,0,2,1017862,619224,99943,869223,0,0,0
+@P,cpu,92,cpu,10,10,0,2,194,209,217,2,21,0,3,2266959,1421796,110889,2113694,0,0,0
+@P,cpu,93,cpu,10,10,0,2,194,200,204,1,9,0,2,968885,518375,100281,819682,0,0,0
+@P,cpu,94,cpu,10,10,0,2,194,202,218,3,21,0,4,2372139,767322,146108,2220795,0,0,0
+@P,cpu,95,cpu,10,10,0,2,194,207,212,1,17,0,2,1802152,1251711,69318,1652892,0,0,0
+@P,cpu,96,cpu,10,10,0,2,194,205,218,2,22,0,3,2366240,1069353,108180,2215773,0,0,0
+@P,cpu,97,cpu,10,10,0,2,194,199,213,2,17,0,3,1878761,472522,145384,1728053,0,0,0
+@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,20,5,417,168401,303,2642085,1,1610053
+$ schedtest -c cpu 16 2
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 225 ticks up
+workload cpu, 16 processes, 2 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+99   cpu   10   10  0   2    19   10   18   1    0     2      5.869
+100  cpu   10   10  0   2    5    2    4    1    0     2      5.869
+101  cpu   10   10  0   2    21   16   19   2    0     3      3.800
+102  cpu   10   10  0   2    17   13   15   2    0     3      5.472
+103  cpu   10   10  0   2    24   19   22   2    0     3      8.698
+104  cpu   10   10  0   2    18   3    17   1    0     2      5.869
+105  cpu   10   10  0   2    24   21   22   2    0     3      6.443
+106  cpu   10   10  0   2    14   4    13   1    0     2      5.875
+107  cpu   10   10  0   2    21   5    18   3    0     4      8.711
+108  cpu   10   10  0   2    16   12   15   1    0     2      5.871
+109  cpu   10   10  0   2    15   0    13   2    0     3      7.017
+110  cpu   10   10  0   2    16   1    14   2    0     3      7.040
+111  cpu   10   10  0   2    7    6    6    1    0     2      5.850
+112  cpu   10   10  0   2    18   9    17   1    0     2      5.869
+113  cpu   10   10  0   2    15   11   14   1    0     2      5.869
+114  cpu   10   10  0   2    13   8    12   1    0     2      5.870
+(times in ticks; SHARE from the time counter)
+
+averages over 16 processes, from the time counter (ms)
+  turnaround      1675.397
+  waiting         1524.791
+  response        869.475
+  longest wait 22 ticks (starvation)
   fairness over 16 cpu-bound processes: equal share 0.967, per ticket 0.967
 
-scheduling overhead: 663 decisions, 476 context switches
-  per decision 431.717 cycles = 43.171 us
-@P,cpu,29,cpu,10,10,0,2,68,72,85,1,16,0,2,1666001,310221,100227,1514262,0,0,0
-@P,cpu,30,cpu,10,10,0,2,68,74,76,1,7,0,2,767547,511021,99886,611413,0,0,0
-@P,cpu,31,cpu,10,10,0,2,68,78,83,1,14,0,2,1470565,911960,100416,1313219,0,0,0
-@P,cpu,32,cpu,10,10,0,2,68,71,76,2,6,0,3,781560,268201,141929,625547,0,0,0
-@P,cpu,33,cpu,10,10,0,2,68,82,86,1,17,0,2,1779761,1313191,100254,1614251,0,0,0
-@P,cpu,34,cpu,10,10,0,2,68,91,93,2,23,0,3,2509095,2293708,122880,2356285,0,0,0
-@P,cpu,35,cpu,10,10,0,2,68,68,91,3,20,0,4,2283973,1240,142401,2130736,0,0,0
-@P,cpu,36,cpu,10,10,0,2,68,80,89,2,19,0,3,2017927,1112224,148961,1866107,0,0,0
-@P,cpu,37,cpu,10,10,0,2,68,76,91,2,21,0,3,2272850,781159,97217,2118460,0,0,0
-@P,cpu,38,cpu,10,10,0,2,68,77,81,1,12,0,2,1269540,810882,100192,1111996,0,0,0
-@P,cpu,39,cpu,10,10,0,2,68,69,71,1,2,0,2,260718,8151,100252,108534,0,0,0
-@P,cpu,40,cpu,10,10,0,2,68,87,93,1,24,0,2,2477957,1814012,100286,2316057,0,0,0
-@P,cpu,41,cpu,10,10,0,2,68,79,88,1,19,0,2,1979514,1011352,100193,1813962,0,0,0
-@P,cpu,42,cpu,10,10,0,2,68,84,90,2,20,0,3,2147464,1512796,120795,1993962,0,0,0
-@P,cpu,43,cpu,10,10,0,2,68,70,91,2,21,0,3,2292497,107988,143565,2139763,0,0,0
-@P,cpu,44,cpu,10,10,0,2,68,81,89,2,19,0,3,2093817,1269042,77629,1939686,0,0,0
-@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,40,5,663,286229,476,2807931
+scheduling overhead: 332 decisions, 240 context switches
+  per decision 423.096 cycles = 42.309 us
+@P,cpu,99,cpu,10,10,0,2,225,235,244,1,18,0,2,1927815,972912,100257,1775693,0,0,0
+@P,cpu,100,cpu,10,10,0,2,225,227,230,1,4,0,2,519200,170233,100259,370915,0,0,0
+@P,cpu,101,cpu,10,10,0,2,225,241,246,2,19,0,3,2164758,1652937,64920,2011517,0,0,0
+@P,cpu,102,cpu,10,10,0,2,225,238,242,2,15,0,3,1732216,1330703,93483,1581337,0,0,0
+@P,cpu,103,cpu,10,10,0,2,225,244,249,2,22,0,3,2379671,1927459,148580,2228550,0,0,0
+@P,cpu,104,cpu,10,10,0,2,225,228,243,1,17,0,2,1823372,270092,100249,1674696,0,0,0
+@P,cpu,105,cpu,10,10,0,2,225,246,249,2,22,0,3,2420047,2166474,110063,2269428,0,0,0
+@P,cpu,106,cpu,10,10,0,2,225,229,239,1,13,0,2,1423225,370156,100359,1273007,0,0,0
+@P,cpu,107,cpu,10,10,0,2,225,230,246,3,18,0,4,2166091,524974,148799,2015326,0,0,0
+@P,cpu,108,cpu,10,10,0,2,225,237,241,1,15,0,2,1623320,1172478,100295,1473478,0,0,0
+@P,cpu,109,cpu,10,10,0,2,225,225,240,2,13,0,3,1502349,715,119858,1353486,0,0,0
+@P,cpu,110,cpu,10,10,0,2,225,226,241,2,14,0,3,1651731,68767,120263,1502895,0,0,0
+@P,cpu,111,cpu,10,10,0,2,225,231,232,1,6,0,2,718869,570531,99932,570510,0,0,0
+@P,cpu,112,cpu,10,10,0,2,225,234,243,1,17,0,2,1871500,871066,100253,1722250,0,0,0
+@P,cpu,113,cpu,10,10,0,2,225,236,240,1,14,0,2,1553068,1071602,100251,1401749,0,0,0
+@P,cpu,114,cpu,10,10,0,2,225,233,238,1,12,0,2,1329118,770507,100268,1171822,0,0,0
+@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,20,5,332,140468,240,2623883,1,1610053
 $ schedtest -c cpu 16 2
-scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 101 ticks up
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 255 ticks up
 workload cpu, 16 processes, 2 units of work each
+random seed 1610053
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-46   cpu   10   10  0   2    19   13   18   1    0     2      5.546
-47   cpu   10   10  0   2    12   3    11   1    0     2      5.544
-48   cpu   10   10  0   2    24   11   22   2    0     3      3.030
-49   cpu   10   10  0   2    21   7    20   1    0     2      5.545
-50   cpu   10   10  0   2    11   8    10   1    0     2      5.545
-51   cpu   10   10  0   2    21   0    19   2    0     3      7.934
-52   cpu   10   10  0   2    18   16   17   1    0     2      5.547
-53   cpu   10   10  0   2    23   5    22   1    0     2      5.546
-54   cpu   10   10  0   2    25   20   22   3    0     4      8.066
-55   cpu   10   10  0   2    22   1    20   2    0     3      8.223
-56   cpu   10   10  0   2    20   15   18   2    0     3      8.009
-57   cpu   10   10  0   2    22   6    20   2    0     3      3.940
-58   cpu   10   10  0   2    9    4    8    1    0     2      5.545
-59   cpu   10   10  0   2    22   12   20   2    0     3      8.169
-60   cpu   10   10  0   2    15   9    13   2    0     3      8.256
-61   cpu   10   10  0   2    6    2    5    1    0     2      5.547
+116  cpu   10   10  0   2    20   4    19   1    0     2      5.368
+117  cpu   10   10  0   2    25   20   22   3    0     4      6.153
+118  cpu   10   10  0   2    24   22   23   1    0     2      5.373
+119  cpu   10   10  0   2    17   8    16   1    0     2      5.371
+120  cpu   10   10  0   2    2    1    1    1    0     2      5.380
+121  cpu   10   10  0   2    16   0    14   2    0     3      6.283
+122  cpu   10   10  0   2    12   9    11   1    0     2      5.382
+123  cpu   10   10  0   2    11   2    9    2    0     3      7.085
+124  cpu   10   10  0   2    23   18   22   1    0     2      5.038
+125  cpu   10   10  0   2    21   11   19   2    0     3      6.779
+126  cpu   10   10  0   2    7    6    6    1    0     2      5.373
+127  cpu   10   10  0   2    18   13   16   2    0     3      7.835
+128  cpu   10   10  0   2    23   14   21   2    0     3      8.027
+129  cpu   10   10  0   2    23   16   21   2    0     3      7.230
+130  cpu   10   10  0   2    16   5    14   2    0     3      7.945
+131  cpu   10   10  0   2    14   10   13   1    0     2      5.371
 (times in ticks; SHARE from the time counter)
 
 averages over 16 processes, from the time counter (ms)
-  turnaround      1813.109
-  waiting         1660.024
-  response        790.060
-  longest wait 22 ticks (starvation)
-  fairness over 16 cpu-bound processes: equal share 0.939, per ticket 0.939
+  turnaround      1664.777
+  waiting         1511.609
+  response        935.167
+  longest wait 23 ticks (starvation)
+  fairness over 16 cpu-bound processes: equal share 0.973, per ticket 0.973
 
-scheduling overhead: 381 decisions, 275 context switches
-  per decision 456.199 cycles = 45.619 us
-@P,cpu,46,cpu,10,10,0,2,101,114,120,1,18,0,2,1902777,1249096,100258,1750723,0,0,0
-@P,cpu,47,cpu,10,10,0,2,101,104,113,1,11,0,2,1201402,245862,100231,1048326,0,0,0
-@P,cpu,48,cpu,10,10,0,2,101,112,125,2,22,0,3,2449222,1100394,54776,2297554,0,0,0
-@P,cpu,49,cpu,10,10,0,2,101,108,122,1,20,0,2,2109970,646865,100235,1959083,0,0,0
-@P,cpu,50,cpu,10,10,0,2,101,109,112,1,10,0,2,1099993,747058,100238,947672,0,0,0
-@P,cpu,51,cpu,10,10,0,2,101,101,122,2,19,0,3,2059024,1368,143436,1907714,0,0,0
-@P,cpu,52,cpu,10,10,0,2,101,117,119,1,17,0,2,1802214,1549424,100286,1649678,0,0,0
-@P,cpu,53,cpu,10,10,0,2,101,106,124,1,22,0,2,2303094,445784,100253,2151479,0,0,0
-@P,cpu,54,cpu,10,10,0,2,101,121,126,3,22,0,4,2460448,1956760,145812,2306474,0,0,0
-@P,cpu,55,cpu,10,10,0,2,101,102,123,2,20,0,3,2233616,44133,148651,2081765,0,0,0
-@P,cpu,56,cpu,10,10,0,2,101,116,121,2,18,0,3,1956371,1451911,144783,1805331,0,0,0
-@P,cpu,57,cpu,10,10,0,2,101,107,123,2,20,0,3,2230130,616146,71222,2079431,0,0,0
-@P,cpu,58,cpu,10,10,0,2,101,105,110,1,8,0,2,897474,344879,100249,746063,0,0,0
-@P,cpu,59,cpu,10,10,0,2,101,113,123,2,20,0,3,2243927,1200143,147675,2085539,0,0,0
-@P,cpu,60,cpu,10,10,0,2,101,110,116,2,13,0,3,1451298,897382,149255,1298766,0,0,0
-@P,cpu,61,cpu,10,10,0,2,101,103,107,1,5,0,2,608785,143757,100281,444794,0,0,0
-@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,40,5,381,173812,275,2683178
+scheduling overhead: 308 decisions, 220 context switches
+  per decision 460.753 cycles = 46.075 us
+@P,cpu,116,cpu,10,10,0,2,255,259,275,1,19,0,2,1978309,320188,100227,1825579,0,0,0
+@P,cpu,117,cpu,10,10,0,2,255,275,280,3,22,0,4,2463761,1978336,114874,2312348,0,0,0
+@P,cpu,118,cpu,10,10,0,2,255,277,279,1,23,0,2,2377474,2126297,100306,2226769,0,0,0
+@P,cpu,119,cpu,10,10,0,2,255,263,272,1,16,0,2,1678549,721087,100286,1524502,0,0,0
+@P,cpu,120,cpu,10,10,0,2,255,256,257,1,1,0,2,180049,18633,100439,18653,0,0,0
+@P,cpu,121,cpu,10,10,0,2,255,255,271,2,14,0,3,1562137,1416,117304,1410997,0,0,0
+@P,cpu,122,cpu,10,10,0,2,255,264,267,1,11,0,2,1174881,821038,100490,1021695,0,0,0
+@P,cpu,123,cpu,10,10,0,2,255,257,266,2,9,0,3,1043294,186847,132277,889332,0,0,0
+@P,cpu,124,cpu,10,10,0,2,255,273,278,1,22,0,2,2291316,1730375,94064,2132714,0,0,0
+@P,cpu,125,cpu,10,10,0,2,255,266,276,2,19,0,3,2052105,1043085,126569,1898422,0,0,0
+@P,cpu,126,cpu,10,10,0,2,255,261,262,1,6,0,2,671844,519497,100307,519461,0,0,0
+@P,cpu,127,cpu,10,10,0,2,255,268,273,2,16,0,3,1729912,1222309,146271,1577473,0,0,0
+@P,cpu,128,cpu,10,10,0,2,255,269,278,2,21,0,3,2226215,1373139,149853,2075802,0,0,0
+@P,cpu,129,cpu,10,10,0,2,255,271,278,2,21,0,3,2306941,1561239,134981,2155873,0,0,0
+@P,cpu,130,cpu,10,10,0,2,255,260,271,2,14,0,3,1526997,418722,148333,1374411,0,0,0
+@P,cpu,131,cpu,10,10,0,2,255,265,269,1,13,0,2,1372656,920461,100272,1221724,0,0,0
+@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,20,5,308,141912,220,2679996,1,1610053
+$ schedtest -c cpu 16 2
+scheduler LOTTERY, 1 cpu(s), tick = 1000000 cycles, 286 ticks up
+workload cpu, 16 processes, 2 units of work each
+random seed 1610053
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+133  cpu   10   10  0   2    18   16   17   1    0     2      5.792
+134  cpu   10   10  0   2    14   5    13   1    0     2      5.795
+135  cpu   10   10  0   2    23   17   21   2    0     3      8.336
+136  cpu   10   10  0   2    9    7    8    1    0     2      5.790
+137  cpu   10   10  0   2    8    1    7    1    0     2      5.794
+138  cpu   10   10  0   2    23   6    21   2    0     3      7.677
+139  cpu   10   10  0   2    10   4    9    1    0     2      5.792
+140  cpu   10   10  0   2    13   2    12   1    0     2      5.790
+141  cpu   10   10  0   2    15   8    13   2    0     3      5.372
+142  cpu   10   10  0   2    21   11   20   1    0     2      5.791
+143  cpu   10   10  0   2    12   9    11   1    0     2      2.959
+144  cpu   10   10  0   2    21   18   19   2    0     3      8.481
+145  cpu   10   10  0   2    24   12   21   3    0     4      7.057
+146  cpu   10   10  0   2    17   10   15   2    0     3      5.494
+147  cpu   10   10  0   2    10   0    8    2    0     3      8.292
+148  cpu   10   10  0   2    24   22   23   1    0     2      5.778
+(times in ticks; SHARE from the time counter)
+
+averages over 16 processes, from the time counter (ms)
+  turnaround      1636.278
+  waiting         1484.435
+  response        898.545
+  longest wait 23 ticks (starvation)
+  fairness over 16 cpu-bound processes: equal share 0.954, per ticket 0.954
+
+scheduling overhead: 335 decisions, 246 context switches
+  per decision 458.376 cycles = 45.837 us
+@P,cpu,133,cpu,10,10,0,2,286,302,304,1,17,0,2,1804240,1549765,100249,1650094,0,0,0
+@P,cpu,134,cpu,10,10,0,2,286,291,300,1,13,0,2,1398584,446369,100305,1248667,0,0,0
+@P,cpu,135,cpu,10,10,0,2,286,303,309,2,21,0,3,2279920,1706057,144275,2128216,0,0,0
+@P,cpu,136,cpu,10,10,0,2,286,293,295,1,8,0,2,896150,646765,100220,746968,0,0,0
+@P,cpu,137,cpu,10,10,0,2,286,287,294,1,7,0,2,797496,44782,100277,646563,0,0,0
+@P,cpu,138,cpu,10,10,0,2,286,292,309,2,21,0,3,2272097,546249,132872,2118619,0,0,0
+@P,cpu,139,cpu,10,10,0,2,286,290,296,1,9,0,2,1003626,345456,100247,855960,0,0,0
+@P,cpu,140,cpu,10,10,0,2,286,288,299,1,12,0,2,1296725,144758,100220,1147688,0,0,0
+@P,cpu,141,cpu,10,10,0,2,286,294,301,2,13,0,3,1503020,804192,92971,1355432,0,0,0
+@P,cpu,142,cpu,10,10,0,2,286,297,307,1,20,0,2,2117854,1047192,100236,1961951,0,0,0
+@P,cpu,143,cpu,10,10,0,2,286,295,298,1,11,0,2,1243113,895496,51215,1096058,0,0,0
+@P,cpu,144,cpu,10,10,0,2,286,304,307,2,19,0,3,2061489,1803074,146791,1903436,0,0,0
+@P,cpu,145,cpu,10,10,0,2,286,298,310,3,21,0,4,2441244,1243001,122148,2283925,0,0,0
+@P,cpu,146,cpu,10,10,0,2,286,296,303,2,15,0,3,1704611,1002943,95085,1553361,0,0,0
+@P,cpu,147,cpu,10,10,0,2,286,286,296,2,8,0,3,954913,267,143517,802965,0,0,0
+@P,cpu,148,cpu,10,10,0,2,286,308,310,1,23,0,2,2405371,2150353,100012,2251058,0,0,0
+@S,cpu,LOTTERY,1,16,2,1000000,1,1,1,20,5,335,153556,246,2658245,1,1610053
 $ QEMU: Terminated
 
