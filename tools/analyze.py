@@ -335,9 +335,21 @@ ax.set_xticklabels([str(x) for x in xs])
 ax.minorticks_off()
 ax.set_xlabel("run length (ticks = lottery draws)")
 ax.set_title("LOTTERY: share error per run (pts)")
-bars(axes[1], POLICIES, jv, je, [COLOR[p] for p in POLICIES], "{:.3f}")
-axes[1].set_ylim(0.8, 1.02)
-axes[1].set_title("Jain's index, equal entitlements (fair)")
+# A dot plot, not bars: the interesting range is 0.9-1.0, and a bar that does
+# not start at zero would exaggerate the differences.
+ax = axes[1]
+for i, p in enumerate(POLICIES):
+    ax.errorbar([i], [jv[i]], yerr=[je[i]], fmt="o", ms=6, color=COLOR[p],
+                mec="white", mew=1.2, ecolor=INK2, elinewidth=0.7, capsize=2,
+                zorder=3)
+    ax.annotate(f"{jv[i]:.3f}", (i, jv[i]), xytext=(9, -3),
+                textcoords="offset points", fontsize=6.5, color=INK2)
+ax.set_xticks(range(len(POLICIES)))
+ax.set_xticklabels(POLICIES)
+ax.set_xlim(-0.5, len(POLICIES) - 0.3)
+ax.tick_params(axis="x", length=0)
+ax.set_ylim(0.9, 1.01)
+ax.set_title("Jain's index, equal entitlements (fair)")
 save(fig, "fig_converge_fair.png")
 
 # ------------------------------------------------------------------ E3
