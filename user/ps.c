@@ -1,6 +1,7 @@
 //
 // ps -- list the processes, with the scheduling fields and the per-process
-// time accounting added for this project.
+// time accounting added for this project.  RUN, WAIT and SLEEP are in ticks;
+// CPUms is the running time measured with the time counter.
 //
 // usage: ps [-a]
 //        -a  also list kernel-internal processes (init and sh are always shown)
@@ -91,6 +92,7 @@ main(int argc, char *argv[])
   text("CTIME", 7);
   text("RESP", 6);
   text("RUN", 6);
+  text("CPUms", 7);
   text("WAIT", 6);
   text("SLEEP", 7);
   printf("NSCHED\n");
@@ -117,6 +119,8 @@ main(int argc, char *argv[])
     else
       field(p->firstrun - p->ctime, 6);
     field(p->rtime, 6);
+    // Running time from the time counter; RUN above is sampled at ticks.
+    field((int)(p->run_cyc * 1000 / TIMEBASE_HZ), 7);
     field(p->wtime, 6);
     field(p->stime, 7);
     printf("%d\n", p->nsched);

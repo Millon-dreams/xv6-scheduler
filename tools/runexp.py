@@ -31,7 +31,13 @@ POLICIES = ["RR", "PRIORITY", "LOTTERY", "MLFQ"]
 PROC_FIELDS = ["workload", "pid", "kind", "tickets", "priority", "level",
                "done", "ctime", "firstrun", "etime", "rtime", "wtime", "stime",
                "nsched", "turn_us", "resp_us", "run_us", "wait_us", "wake_us",
-               "wake_max_us", "nwake"]
+               "wake_max_us", "nwake", "lvl0_us", "lvl1_us", "lvl2_us"]
+
+# Run at the start of every boot: one CPU-bound process doing 10 units of work
+# alone.  Its CPU time per unit measures how fast the host ran QEMU during that
+# boot, so that differences between boots can be told from differences
+# between policies.
+CALIBRATION = "cpu 1 10"
 RUN_FIELDS = ["workload", "policy", "ncpu", "nproc", "units", "tick_cycles",
               "q0", "q1", "q2", "boost", "aging", "decisions", "cycles",
               "switches", "elapsed_us", "strict", "seed"]
@@ -44,19 +50,31 @@ def config(name, experiment, policy, cmds, cpus=1, **makevars):
                 makevars=makevars, cmds=cmds)
 
 
+BOOTS = ["a", "b", "c"]
+
+
 def experiments():
-    """Every configuration of the evaluation.  Runs of identical kernel
-    configuration and command are pooled by tools/analyze.py whatever
-    experiment they belong to (e.g. baseline-MLFQ's mix runs and
-    quanta-1-2-4's), so each setting is reported with one number."""
+    """Every boot of the evaluation, in the order they are run.
+
+    A *boot* is one build and boot of a kernel with one command list; its name
+    is the configuration name.  Runs with the same *setting* -- kernel
+    parameters plus schedtest command -- are pooled by tools/analyze.py
+    whichever boot they were made in (e.g. MLFQ's mix 6 4 runs from E1, E5 and
+    E9), so each setting is reported with one number.
+
+    Experiments that compare absolute times between policies (E1, E4, E7, E8)
+    run each policy in three boots, interleaved RR, PRIORITY, LOTTERY, MLFQ,
+    RR, ...  so that a slow or fast boot of the host does not masquerade as a
+    difference between policies; their error bars include boot-to-boot
+    variation.  The other experiments compare ratios measured within one run
+    (shares, fairness, first-run ticks) or one policy's settings."""
     ex = []
 
-    # E1: the four policies on the three fixed-work workloads.  MLFQ's
-    # interactive latency depends on whether a boost falls inside a run,
-    # so every workload gets 10 runs.
-    for p in POLICIES:
-        ex.append(config(f"baseline-{p}", "baseline", p,
-                         [("cpu 4 6", 10), ("io 4 6", 10), ("mix 6 4", 10)]))
+    # E1: the four policies on the three fixed-work workloads.
+    for b in BOOTS:
+        for p in POLICIES:
+            ex.append(config(f"baseline-{p}-{b}", "baseline", p,
+                             [("cpu 4 6", 4), ("io 4 6", 4), ("mix 6 4", 4)]))
 
     # E2: CPU share.  fair: equal entitlements (Jain's index on one CPU);
     # lottery: tickets 1:2:3:4.  converge: lottery over shorter and longer
@@ -80,10 +98,11 @@ def experiments():
 
     # E4: a 10 ms tick.  Boost and aging are scaled by 10 so that they cover
     # the same wall-clock time as with the default 0.1 s tick.
-    for p in POLICIES:
-        ex.append(config(f"tick10-{p}", "tick10", p,
-                         [("cpu 4 6", 5), ("io 4 6", 5), ("mix 6 4", 10)],
-                         TICKCYCLES=100000, BOOSTTICKS=200, AGINGTICKS=50))
+    for b in BOOTS:
+        for p in POLICIES:
+            ex.append(config(f"tick10-{p}-{b}", "tick10", p,
+                             [("cpu 4 6", 2), ("io 4 6", 2), ("mix 6 4", 4)],
+                             TICKCYCLES=100000, BOOSTTICKS=200, AGINGTICKS=50))
 
     # E5: MLFQ quanta.
     for q in ["1 1 1", "1 2 4", "2 4 8", "1 4 16", "4 4 4"]:
@@ -98,28 +117,32 @@ def experiments():
     # E7: three CPUs.  fair 6 100: six equal processes for 100 ticks, for
     # Jain's index (fixed work would give every process the same CPU time
     # whatever the policy).
-    for p in POLICIES:
-        ex.append(config(f"smp3-{p}", "smp3", p,
-                         [("cpu 6 6", 5), ("mix 9 4", 5), ("fair 6 100", 5),
-                          ("lottery 6 100", 5)],
-                         cpus=3))
+    for b in BOOTS:
+        for p in POLICIES:
+            ex.append(config(f"smp3-{p}-{b}", "smp3", p,
+                             [("cpu 6 6", 2), ("mix 9 4", 2), ("fair 6 100", 2),
+                              ("lottery 6 100", 2)],
+                             cpus=3))
 
     # E8: cost of a scheduling decision against the number of processes.
-    for p in POLICIES:
-        ex.append(config(f"overhead-{p}", "overhead", p,
-                         [("cpu 2 6", 5), ("cpu 8 3", 5), ("cpu 16 2", 5)]))
+    for b in BOOTS:
+        for p in POLICIES:
+            ex.append(config(f"overhead-{p}-{b}", "overhead", p,
+                             [("cpu 2 6", 2), ("cpu 8 3", 2), ("cpu 16 2", 2)]))
 
     # E9: the MLFQ gaming attack, under the original demotion rule and under
     # the rule that charges CPU time per level; and what the new rule costs
     # honest interactive processes.  mix 6 30 gives each I/O-bound child 30
-    # bursts, spanning more than one boost period, so it can run into the
-    # allotment; mix 6 4 and phase 6 6 under the new rule are pooled with
-    # baseline-MLFQ and boost-20.
-    for s in [0, 1]:
-        cmds = [("game 6 60", 5), ("mix 6 30", 10)]
-        if s == 0:
-            cmds += [("mix 6 4", 10), ("phase 6 6", 5)]
-        ex.append(config(f"game-strict{s}", "game", "MLFQ", cmds, MLFQSTRICT=s))
+    # bursts, spanning several boost periods.  The two rules are compared in
+    # two interleaved boots each; mix 6 4 and phase 6 6 under the new rule are
+    # pooled with E1 and E6.
+    for b in BOOTS[:2]:
+        for s in [0, 1]:
+            cmds = [("game 6 60", 3), ("mix 6 30", 5)]
+            if s == 0:
+                cmds += [("mix 6 4", 6), ("phase 6 6", 3)]
+            ex.append(config(f"game-strict{s}-{b}", "game", "MLFQ", cmds,
+                             MLFQSTRICT=s))
     ex.append(config("game-RR", "game", "RR", [("game 6 60", 5)]))
 
     return ex
@@ -253,7 +276,7 @@ def main():
                 g.boot()
                 g.run("ps", 30)
                 run = 0
-                for command, reps in cfg["cmds"]:
+                for command, reps in [(CALIBRATION, 1)] + cfg["cmds"]:
                     for rep in range(reps):
                         out = g.run("schedtest -c " + command, 600)
                         if "@S," not in out:

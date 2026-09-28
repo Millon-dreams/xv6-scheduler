@@ -90,11 +90,36 @@ procs["share"] = procs.run_us / procs.groupby("run_key").run_us.transform("sum")
 numbers = {"total": dict(runs=len(runs), procs=len(procs),
                          configs=int(runs.config.nunique()))}
 
+# ------------------------------------------------------------------ calibration
+# Every boot starts with schedtest cpu 1 10: one process, ten units of work,
+# alone on the CPU.  Its CPU time per unit says how fast the host ran QEMU in
+# that boot.
+cal = procs[(procs.workload == "cpu") & (procs.nproc == 1) & (procs.units == 10)]
+boot_unit = (cal.groupby("config").run_ms.mean() / 10).rename("unit_ms")
+UNIT_REF = float(boot_unit.mean())
+numbers["calib"] = dict(
+    boots=int(len(boot_unit)), mean=float(boot_unit.mean()),
+    sd=float(boot_unit.std()), min=float(boot_unit.min()),
+    max=float(boot_unit.max()),
+    spread_pct=float((boot_unit.max() / boot_unit.min() - 1) * 100))
+procs = procs.join(boot_unit, on="config")
+# Calibration runs are not part of any experiment.
+procs = procs[~((procs.workload == "cpu") & (procs.nproc == 1) & (procs.units == 10))]
+runs = runs[~((runs.workload == "cpu") & (runs.nproc == 1) & (runs.units == 10))]
+numbers["total"] = dict(runs=len(runs), procs=len(procs),
+                        configs=int(runs.config.nunique()))
+
+
+def boots_of(config):
+    """Rows of `runs` from the boot named `config`, or from all its boots
+    (config-a, config-b, ...) when the experiment used several."""
+    return (runs.config == config) | runs.config.str.startswith(config + "-")
+
 
 def pooled(config, workload, nproc=None, units=None):
     """Process rows of every run with the same signature as `config` running
-    `workload` (optionally with this nproc/units)."""
-    r = runs[(runs.config == config) & (runs.workload == workload)]
+    `workload` (optionally with this nproc/units), whichever boot it is in."""
+    r = runs[boots_of(config) & (runs.workload == workload)]
     if nproc is not None:
         r = r[r.nproc == nproc]
     if units is not None:
@@ -105,7 +130,7 @@ def pooled(config, workload, nproc=None, units=None):
 
 
 def pooled_runs(config, workload, nproc=None, units=None):
-    r = runs[(runs.config == config) & (runs.workload == workload)]
+    r = runs[boots_of(config) & (runs.workload == workload)]
     if nproc is not None:
         r = r[r.nproc == nproc]
     if units is not None:
@@ -118,10 +143,14 @@ def per_run(df, fn):
     return df.groupby("run_key").apply(fn, include_groups=False)
 
 
-def stat(series, digits=2):
+def stat(series, digits=None):
+    """Mean, standard deviation and count.  Stored at full precision (the
+    report rounds, like the figures, from the unrounded value, so the two
+    cannot disagree by double rounding); `digits` is accepted for
+    readability at the call sites but no longer used."""
     s = series.dropna()
-    return dict(mean=round(float(s.mean()), digits),
-                sd=round(float(s.std(ddof=1)), digits) if len(s) > 1 else 0.0,
+    return dict(mean=round(float(s.mean()), 6),
+                sd=round(float(s.std(ddof=1)), 6) if len(s) > 1 else 0.0,
                 n=int(len(s)))
 
 
@@ -229,9 +258,24 @@ for p in POLICIES:
 
 # CPU time per unit of schedtest work: every CPU-bound child of the cpu
 # workload does 6 units.  The same under every policy if the accounting is
-# right.
+# right; any difference comes from the host's speed in the boots involved.
 numbers["unit_ms"] = {p: stat(pooled(f"baseline-{p}", "cpu", 4, 6).run_ms / 6, 1)
                       for p in POLICIES}
+
+# Boot-to-boot: the per-boot mean of the cpu workload's turnaround, and the
+# turnaround divided by that boot's speed (calibration unit / mean unit).
+numbers["baseline_boots"] = {}
+numbers["baseline_norm"] = {}
+for p in POLICIES:
+    for w in WL:
+        d = pooled(f"baseline-{p}", w, *WL_ARGS[w])
+        per = per_run(d, lambda g: g.turn_ms.mean())
+        speed = per_run(d, lambda g: g.unit_ms.iloc[0] / UNIT_REF)
+        numbers["baseline_norm"].setdefault(p, {})[w] = stat(per / speed)
+        numbers["baseline_boots"].setdefault(p, {})[w] = [
+            float(v) for v in d.groupby("config").apply(
+                lambda g: g.groupby("run_key").turn_ms.mean().mean(),
+                include_groups=False)]
 
 fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.5))
 grouped(axes[0], WL, POLICIES, turn, COLOR, errs=turn_e, label_groups=[2],
@@ -276,6 +320,8 @@ numbers["mlfq_mix_boost"] = dict(
 numbers["crossboot"] = {
     cfg: stat(per_run(d[d.config == cfg], wake_latency), 1)
     for cfg in sorted(d.config.unique())}
+numbers["crossboot_unit"] = {cfg: float(boot_unit[cfg])
+                             for cfg in sorted(d.config.unique())}
 
 # Tick sampling versus the time counter, for I/O-bound processes.
 numbers["sampling"] = {}
@@ -501,10 +547,16 @@ for label, w, n, u, fn in RULE_W:
             d = pooled("baseline-MLFQ" if w == "mix" else "boost-20", w, n, u)
         v = per_run(d, fn)
         io = d[d.kind.isin(["io", "phase"])]
+        cpu = d[d.kind == "cpu"]
         numbers["rule_cost"].setdefault(label, {})[key] = dict(
             wake=stat(v, 1),
             demoted_pct=round(float((io.level > 0).mean() * 100), 0),
-            turn=stat(per_run(d, lambda g: g.turn_ms.mean()), 0))
+            turn=stat(per_run(d, lambda g: g.turn_ms.mean()), 0),
+            # How the CPU-bound children's CPU time splits over the levels:
+            # the time they spend in the top queue is time the interactive
+            # processes have to compete with them there.
+            cpu_lvl_ms=[round(float(cpu[f"lvl{i}_us"].mean() / 1000), 1) for i in range(3)],
+            cpu_lvl0_pct=round(float((cpu.lvl0_us / cpu.run_us).mean() * 100), 1))
         cost[key].append(v.mean())
         cost_e[key].append(v.std())
 

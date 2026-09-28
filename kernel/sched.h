@@ -112,6 +112,7 @@ struct procinfo {
   uint64 wait_cyc;      // total time RUNNABLE, waiting for a CPU
   uint64 wake_cyc;      // part of wait_cyc that directly followed a wakeup
   uint64 wake_max;      // longest single wakeup-to-run delay
+  uint64 lvl_run[NMLFQ];// part of run_cyc spent at each MLFQ level
   uint64 sz;            // size of the user image in bytes
   char name[16];
 };

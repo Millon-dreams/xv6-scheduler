@@ -146,4 +146,6 @@ struct proc {
   uint64 lvl_cyc;              // MLFQ: CPU time used at the current level,
                                // across sleeps (MLFQ_STRICT)
   int allot_done;              // MLFQ: allotment used up at the last tick
+  uint64 lvl_run[3];           // CPU time used at each MLFQ level (NMLFQ)
+  int run_level;               // level at the start of the current slice
 };

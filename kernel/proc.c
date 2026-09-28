@@ -7,6 +7,9 @@
 #include "defs.h"
 #include "sched.h"
 
+_Static_assert(NMLFQ == sizeof(((struct proc *)0)->lvl_run) / sizeof(uint64),
+               "struct proc's lvl_run[] must have NMLFQ entries");
+
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
@@ -216,6 +219,9 @@ sched_initproc(struct proc *p)
   p->run_start = 0;
   p->lvl_cyc = 0;
   p->allot_done = 0;
+  for(int i = 0; i < NMLFQ; i++)
+    p->lvl_run[i] = 0;
+  p->run_level = 0;
 }
 
 // Mark p RUNNABLE and note when, so that the time it then spends waiting for
@@ -644,6 +650,7 @@ runproc(struct cpu *c, struct proc *p)
 
   p->state = RUNNING;
   p->run_start = now;
+  p->run_level = p->level;
   c->proc = p;
   c->switches++;
   swtch(&c->context, &p->context);
@@ -652,6 +659,9 @@ runproc(struct cpu *c, struct proc *p)
   // It should have changed its p->state before coming back.
   ran = r_time() - now;
   p->run_cyc += ran;
+  // Charge the slice to the level it began at: a boost, or a demotion at a
+  // tick under the original rule, may change p->level while it runs.
+  p->lvl_run[p->run_level] += ran;
 #if SCHEDULER == SCHED_MLFQ && MLFQ_STRICT
   // Charge the time to the current level, whether the process used up its
   // quantum, was preempted, or went to sleep; demote it once it has used
@@ -1119,8 +1129,12 @@ getprocinfo(uint64 addr, int nmax)
     // is in the middle of.  Without this a process that reads its own
     // accounting misses its whole current slice, up to four ticks under MLFQ.
     pi.run_cyc = p->run_cyc;
-    if(p->state == RUNNING)
+    for(int i = 0; i < NMLFQ; i++)
+      pi.lvl_run[i] = p->lvl_run[i];
+    if(p->state == RUNNING){
       pi.run_cyc += r_time() - p->run_start;
+      pi.lvl_run[p->run_level] += r_time() - p->run_start;
+    }
     pi.wait_cyc = p->wait_cyc;
     pi.wake_cyc = p->wake_cyc;
     pi.wake_max = p->wake_max;
@@ -1218,7 +1232,9 @@ procdump(void)
   char *state;
 
   printf("\n");
-  printf("pid state  prio/e tkts lvl run wait sleep nsch name\n");
+  // run/wait/sleep are ticks; cpu_ms is the running time measured with the
+  // time counter, which tick sampling can miss (see the MLFQ gaming test).
+  printf("pid state  prio/e tkts lvl run cpu_ms wait sleep nsch name\n");
   for(p = proc; p < &proc[NPROC]; p++){
     if(p->state == UNUSED)
       continue;
@@ -1226,9 +1242,13 @@ procdump(void)
       state = states[p->state];
     else
       state = "???";
-    printf("%d %s %d/%d %d %d %d %d %d %d %s", p->pid, state,
-           p->priority, p->eprio, p->tickets, p->level,
-           p->rtime, p->wtime, p->stime, p->nsched, p->name);
+    uint64 run = p->run_cyc;
+    if(p->state == RUNNING)
+      run += r_time() - p->run_start;
+    printf("%d %s %d/%d %d %d %d %d %d %d %d %s", p->pid, state,
+           p->priority, p->eprio, p->tickets, p->level, p->rtime,
+           (int)(run * 1000 / TIMEBASE_HZ), p->wtime, p->stime, p->nsched,
+           p->name);
     printf("\n");
   }
 }

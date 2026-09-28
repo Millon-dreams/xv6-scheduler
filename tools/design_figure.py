@@ -57,8 +57,8 @@ box(25, 48, 36, 14, "clockintr()   (CPU 0 only)",
     ["ticks++, wakeup(&ticks)", "sched_tick_all(): charge wtime / stime,",
      "age priorities, MLFQ boost"])
 box(65, 48, 34, 14, "sched_tick_proc()   (each CPU)",
-    ["rtime++; MLFQ: has the process used its", "allotment (CPU time at this level), or",
-     "does a higher queue have work?"])
+    ["rtime++.  MLFQ: stop and demote if", "running on would pass the allotment;",
+     "stop if a higher queue has work"])
 arrow(21, 55, 25, 55)
 arrow(61, 55, 65, 55)
 
@@ -84,7 +84,7 @@ box(55, 0, 44, 21, "runproc()",
      "eprio = priority; seq stamp",
      "swtch(&c->context, &p->context)",
      "ran = r_time() - now: run_cyc, lvl_cyc += ran",
-     "MLFQ: demote when lvl_cyc reaches the allotment"])
+     "MLFQ: demote if the tick said so, or at the allotment"])
 arrow(36, 27, 36, 21)
 note(37.5, 24, "swtch")
 arrow(51, 10.5, 55, 10.5)

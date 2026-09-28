@@ -19,10 +19,10 @@
 //   fair     children with equal tickets and priority (short-term fairness)
 //   lottery  children with 1x, 2x, 3x ... the default number of tickets
 //   prio     children with priorities spread over 0 (highest) to 20 (lowest)
-//   game     half CPU-bound, half "gamers" that compute for 0.4 units (about
-//            a third of a tick) and then sleep until the next tick, so that
-//            they rarely hold the CPU when a timer interrupt arrives (the
-//            MLFQ gaming attack)
+//   game     half CPU-bound, half "gamers" that compute for 0.3 units (about
+//            a quarter of a tick) and then sleep until the next tick; three
+//            of them fit well inside one tick, so they almost never hold the
+//            CPU when a timer interrupt arrives (the MLFQ gaming attack)
 //
 // A workload whose behaviour changes, for the MLFQ boost:
 //
@@ -87,6 +87,7 @@ struct rec {
   uint64 wait_cyc;
   uint64 wake_cyc;
   uint64 wake_max;
+  uint64 lvl_cyc[NMLFQ];        // running time at each MLFQ level
 };
 
 static struct procinfo info[MAXPROC];
@@ -188,16 +189,17 @@ cpu_until(int deadline)
 }
 
 // The gaming attack on MLFQ: pause(1) returns just after a tick, so spinning
-// for 0.4 units (about a third of a tick) and then sleeping again means the
-// process is rarely the one running when the timer interrupts, and a rule
-// that only counts the ticks a process is caught running rarely demotes it.
+// for 0.3 units (about a quarter of a tick) and then sleeping again means the
+// process is almost never the one running when the timer interrupts, and a
+// rule that only counts the ticks a process is caught running never demotes
+// it.  Three gamers together stay well inside one tick.
 static int
 game_until(int deadline)
 {
   int tenths = 0;
 
   while(uptime() < deadline){
-    for(int k = 0; k < 4; k++){
+    for(int k = 0; k < 3; k++){
       for(int i = 0; i < SPIN / 10; i++)
         sink = sink + i;
       tenths++;
@@ -310,6 +312,8 @@ child(int idx, int kind, int units, int trace, int deadline)
   r.nwake = pi.nwake - pre.nwake;
   r.wake_cyc = pi.wake_cyc - pre.wake_cyc;
   r.wake_max = pi.wake_max;     // phased: may include the first phase
+  for(int i = 0; i < NMLFQ; i++)
+    r.lvl_cyc[i] = pi.lvl_run[i];
   if(kind == CPU_BOUND){
     r.nwake = 0;
     r.wake_cyc = 0;
@@ -461,9 +465,10 @@ report(char *wname, struct rec *r, int n, struct schedstat *before,
            kindname[r[i].kind], r[i].tickets, r[i].priority, r[i].level,
            r[i].done, r[i].ctime, r[i].firstrun, r[i].etime, r[i].rtime,
            r[i].wtime, r[i].stime, r[i].nsched);
-    printf("%ld,%ld,%ld,%ld,%ld,%ld,%d\n", us(r[i].turn_cyc),
+    printf("%ld,%ld,%ld,%ld,%ld,%ld,%d,%ld,%ld,%ld\n", us(r[i].turn_cyc),
            us(r[i].resp_cyc), us(r[i].run_cyc), us(r[i].wait_cyc),
-           us(r[i].wake_cyc), us(r[i].wake_max), r[i].nwake);
+           us(r[i].wake_cyc), us(r[i].wake_max), r[i].nwake,
+           us(r[i].lvl_cyc[0]), us(r[i].lvl_cyc[1]), us(r[i].lvl_cyc[2]));
   }
   printf("@S,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,", wname, after->name,
          after->ncpu, n, units, after->tick_cycles, after->quantum[0],

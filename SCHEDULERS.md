@@ -197,8 +197,9 @@ and not by the work handed out. These are the CPU-share experiments:
 * `fair` — children with equal tickets and priorities (Jain's index on one CPU)
 * `lottery` — children with 1x, 2x, 3x … the default tickets
 * `prio` — children with priorities spread over 0 (highest) to 20 (lowest)
-* `game` — half CPU-bound, half *gamers* that compute for about 0.4 tick and
-  sleep until the next tick, so they never hold the CPU when the timer fires
+* `game` — half CPU-bound, half *gamers* that compute for 0.3 units (about a
+  quarter of a tick) and sleep until the next tick; three of them fit well
+  inside one tick, so they almost never hold the CPU when the timer fires
 
 A workload whose behaviour changes, for the MLFQ boost:
 
@@ -236,9 +237,14 @@ NODE_PATH=~/docxgen/node_modules node report/build_report.js   # the report
 types each `schedtest -c ...` command at the shell and sends the next one as
 soon as the prompt returns. It writes `results/procs.csv` (one row per child),
 `results/runs.csv` (one row per run; `(config, run)` identifies a run) and the
-full console output of every boot in `results/raw/`. `analyze.py` pools the
-runs of identical kernel configuration and command, whichever experiment they
-were run for, so each setting is reported with one number. The report generator needs
+full console output of every boot in `results/raw/`. Every boot starts with a
+calibration run (`schedtest cpu 1 10`) whose CPU time per unit measures how
+fast the host ran QEMU in that boot; it varies by several percent between
+boots. The experiments that compare absolute times between policies therefore
+run each policy in three interleaved boots (`baseline-RR-a`,
+`baseline-PRIORITY-a`, … `baseline-RR-b`, …). `analyze.py` pools the runs of
+identical kernel configuration and command, whichever boot they were made in,
+so each setting is reported with one number. The report generator needs
 the `docx` npm package; LibreOffice converts the result to PDF.
 
 The measured results, figures and their discussion are in
@@ -257,7 +263,10 @@ Kernels: `LOTTERY`, `PRIORITY-noaging`, `PRIORITY-aging2`, `RR`, `MLFQ`,
 clock, so two instances would skew each other's numbers. While a workload runs
 in the background (`schedtest lottery 4 100 &`), press Ctrl-P: the console
 interrupt prints the process table at once, whereas `ps` would first have to
-win the CPU from the workload.
+win the CPU from the workload. Both show a process's running time twice: in
+ticks (`run` / `RUN`) and measured with the time counter (`cpu_ms` /
+`CPUms`); under the original MLFQ rule the `game` workload's gamers show 0
+ticks but as much CPU time as the CPU-bound processes.
 
 ## Limitations
 
