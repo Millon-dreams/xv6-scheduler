@@ -19,9 +19,10 @@
 //   fair     children with equal tickets and priority (short-term fairness)
 //   lottery  children with 1x, 2x, 3x ... the default number of tickets
 //   prio     children with priorities spread over 0 (highest) to 20 (lowest)
-//   game     half CPU-bound, half "gamers" that compute for about 0.4 tick
-//            and then sleep until the next tick, so that they never hold the
-//            CPU when a timer interrupt arrives (the MLFQ gaming attack)
+//   game     half CPU-bound, half "gamers" that compute for 0.4 units (about
+//            a third of a tick) and then sleep until the next tick, so that
+//            they rarely hold the CPU when a timer interrupt arrives (the
+//            MLFQ gaming attack)
 //
 // A workload whose behaviour changes, for the MLFQ boost:
 //
@@ -187,9 +188,9 @@ cpu_until(int deadline)
 }
 
 // The gaming attack on MLFQ: pause(1) returns just after a tick, so spinning
-// for about 0.4 tick and then sleeping again means the process is never the
-// one running when the timer interrupts, and a rule that only counts the
-// ticks a process is caught running never demotes it.
+// for 0.4 units (about a third of a tick) and then sleeping again means the
+// process is rarely the one running when the timer interrupts, and a rule
+// that only counts the ticks a process is caught running rarely demotes it.
 static int
 game_until(int deadline)
 {

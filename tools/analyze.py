@@ -17,6 +17,7 @@ import json
 import math
 import os
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 
 import matplotlib
 matplotlib.use("Agg")
@@ -141,6 +142,15 @@ def jain(x):
 
 
 # ------------------------------------------------------------------ drawing
+def half_up(v, fmt):
+    """Format v rounding halves up, as the report's text does (Python's
+    format() rounds halves to even, so 608.5 would print as 608 in a figure
+    and 609 in the text)."""
+    digits = int(fmt.split(".")[1][0]) if "." in fmt else 0
+    q = Decimal(1).scaleb(-digits)
+    return fmt.format(float(Decimal(repr(float(v))).quantize(q, rounding=ROUND_HALF_UP)))
+
+
 def bar_labels(ax, bars, fmt="{:.0f}", tops=None):
     """Values at the bar tips (the relief for the two low-contrast slots);
     tops puts a label above an error bar instead of the bar end."""
@@ -149,7 +159,7 @@ def bar_labels(ax, bars, fmt="{:.0f}", tops=None):
         if not math.isfinite(h):
             continue
         y = tops[i] if tops is not None and math.isfinite(tops[i]) else h
-        ax.annotate(fmt.format(h), (b.get_x() + b.get_width() / 2, y),
+        ax.annotate(half_up(h, fmt), (b.get_x() + b.get_width() / 2, y),
                     xytext=(0, 2), textcoords="offset points", ha="center",
                     va="bottom", fontsize=6.5, color=INK2)
 
@@ -202,9 +212,9 @@ def save(fig, name):
 WL = ["cpu", "io", "mix"]
 WL_ARGS = {"cpu": (4, 6), "io": (4, 6), "mix": (6, 4)}
 numbers["baseline"] = {}
-turn, resp = {}, {}
+turn, resp, turn_e, resp_e = {}, {}, {}, {}
 for p in POLICIES:
-    turn[p], resp[p] = [], []
+    turn[p], resp[p], turn_e[p], resp_e[p] = [], [], [], []
     for w in WL:
         d = pooled(f"baseline-{p}", w, *WL_ARGS[w])
         t = per_run(d, lambda g: g.turn_ms.mean())
@@ -212,14 +222,22 @@ for p in POLICIES:
         q = per_run(d, lambda g: g.wait_ms.mean())
         turn[p].append(t.mean())
         resp[p].append(r.mean())
+        turn_e[p].append(t.std())
+        resp_e[p].append(r.std())
         numbers["baseline"].setdefault(p, {})[w] = dict(
             turnaround=stat(t), response=stat(r), waiting=stat(q))
 
+# CPU time per unit of schedtest work: every CPU-bound child of the cpu
+# workload does 6 units.  The same under every policy if the accounting is
+# right.
+numbers["unit_ms"] = {p: stat(pooled(f"baseline-{p}", "cpu", 4, 6).run_ms / 6, 1)
+                      for p in POLICIES}
+
 fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.5))
-grouped(axes[0], WL, POLICIES, turn, COLOR, label_groups=[2],
+grouped(axes[0], WL, POLICIES, turn, COLOR, errs=turn_e, label_groups=[2],
         label_series=["RR", "MLFQ"])
 axes[0].set_title("Average turnaround time (ms)")
-grouped(axes[1], WL, POLICIES, resp, COLOR, label_groups=[0])
+grouped(axes[1], WL, POLICIES, resp, COLOR, errs=resp_e, label_groups=[0])
 axes[1].set_title("Average response time (ms)")
 axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.1))
 save(fig, "fig_baseline.png")
@@ -253,6 +271,11 @@ for _, g in d.groupby("run_key"):
 numbers["mlfq_mix_boost"] = dict(
     period=int(d.boost.iloc[0]),
     with_boost=stat(pd.Series(with_b)), without_boost=stat(pd.Series(without_b)))
+
+# The same setting measured in different boots: do they agree?
+numbers["crossboot"] = {
+    cfg: stat(per_run(d[d.config == cfg], wake_latency), 1)
+    for cfg in sorted(d.config.unique())}
 
 # Tick sampling versus the time counter, for I/O-bound processes.
 numbers["sampling"] = {}
@@ -342,7 +365,7 @@ for i, p in enumerate(POLICIES):
     ax.errorbar([i], [jv[i]], yerr=[je[i]], fmt="o", ms=6, color=COLOR[p],
                 mec="white", mew=1.2, ecolor=INK2, elinewidth=0.7, capsize=2,
                 zorder=3)
-    ax.annotate(f"{jv[i]:.3f}", (i, jv[i]), xytext=(9, -3),
+    ax.annotate(half_up(jv[i], "{:.3f}"), (i, jv[i]), xytext=(9, -3),
                 textcoords="offset points", fontsize=6.5, color=INK2)
 ax.set_xticks(range(len(POLICIES)))
 ax.set_xticklabels(POLICIES)
@@ -356,19 +379,26 @@ save(fig, "fig_converge_fair.png")
 AGING = [0, 2, 5, 10, 20]
 numbers["aging"] = {}
 child_share = {6: [], 13: [], 20: []}
+child_sd = {6: [], 13: [], 20: []}
 for a in AGING:
     d = pooled(f"aging-{a}", "prio", 4, 300)
     per_child = {}
     for pr, g in d.groupby("priority"):
-        ran = g[g.run_us > 0]
+        # A child that never ran before the 300-tick deadline is still
+        # dispatched once afterwards, only to see the deadline and exit;
+        # that does not count as running.
+        ran = g[g.resp_ms < 300 * 100]
         per_child[int(pr)] = dict(
             share=round(float(g.share.mean() * 100), 1),
-            first_run_ms=round(float(ran.resp_ms.mean()), 0) if len(ran) else None,
+            share_sd=round(float(g.share.std() * 100), 1),
+            # First dispatch, in ticks after creation (0.1 s tick).
+            first_run_ticks=round(float(ran.resp_ms.mean() / 100), 1) if len(ran) else None,
             ran_in=f"{len(ran)}/{len(g)}")
     low = per_run(d, lambda g: g[g.priority > 0].share.sum() * 100)
     numbers["aging"][a] = dict(children=per_child, low_share=stat(low, 1))
     for pr in child_share:
         child_share[pr].append(per_child[pr]["share"])
+        child_sd[pr].append(per_child[pr]["share_sd"])
 for p in ["RR", "LOTTERY", "MLFQ"]:
     d = pooled(f"aging-{p}", "prio", 4, 300)
     low = per_run(d, lambda g: g[g.priority > 0].share.sum() * 100)
@@ -379,7 +409,8 @@ grouped(ax, ["off" if a == 0 else f"{a} ticks" for a in AGING],
         ["priority 6", "priority 13", "priority 20"],
         {f"priority {pr}": child_share[pr] for pr in child_share},
         {f"priority {pr}": c for pr, c in zip(child_share, ORDINAL)},
-        width=0.7, fmt="{:.1f}")
+        width=0.7, fmt="{:.1f}",
+        errs={f"priority {pr}": child_sd[pr] for pr in child_sd})
 ax.set_xlabel("aging threshold (AGINGTICKS)")
 ax.set_title("PRIORITY, 300 ticks: CPU share of each lower-priority child (%)")
 ax.legend(ncol=3, loc="upper right")
@@ -452,25 +483,45 @@ for key, cfg in [("RR", "game-RR"), ("original", "game-strict0"),
         gamer_levels=sorted(gam.level.value_counts().to_dict().items()))
     gs_hog.append(hog.mean())
     ge_hog.append(hog.std())
-# The cost of the new rule: interactive latency in mix, both rules.
-cost = {}
-for key, cfg in [("original", "game-strict0"), ("strict", "baseline-MLFQ")]:
-    d = pooled(cfg, "mix", 6, 4)
-    cost[key] = per_run(d, wake_latency)
-    numbers["game"].setdefault("mix_wake", {})[key] = stat(cost[key], 1)
-    numbers["game"].setdefault("mix_turn", {})[key] = stat(
-        per_run(d, lambda g: g.turn_ms.mean()), 0)
+# The cost of the new rule for honest interactive processes: mix 6 4 (4
+# bursts each), mix 6 30 (30 bursts, spanning more than one boost period) and
+# the interactive phase of phase 6 6, under both rules.
+RULE_W = [("mix 6x4", "mix", 6, 4, wake_latency),
+          ("mix 6x30", "mix", 6, 30, wake_latency),
+          ("phase 6x6", "phase", 6, 6, phase_wake)]
+cost = {"original": [], "strict": []}
+cost_e = {"original": [], "strict": []}
+numbers["rule_cost"] = {}
+for label, w, n, u, fn in RULE_W:
+    for key, cfg in [("original", "game-strict0"), ("strict", "game-strict1")]:
+        try:
+            d = pooled(cfg, w, n, u)
+        except AssertionError:
+            # The new rule's mix 6 4 and phase 6 6 runs were made elsewhere.
+            d = pooled("baseline-MLFQ" if w == "mix" else "boost-20", w, n, u)
+        v = per_run(d, fn)
+        io = d[d.kind.isin(["io", "phase"])]
+        numbers["rule_cost"].setdefault(label, {})[key] = dict(
+            wake=stat(v, 1),
+            demoted_pct=round(float((io.level > 0).mean() * 100), 0),
+            turn=stat(per_run(d, lambda g: g.turn_ms.mean()), 0))
+        cost[key].append(v.mean())
+        cost_e[key].append(v.std())
+
 fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.4))
 bars(axes[0], ["RR", "MLFQ,\noriginal rule", "MLFQ,\nnew rule"], gs_hog, ge_hog,
      fmt="{:.1f}")
-axes[0].axhline(50, color=INK, lw=1, zorder=3, label="half the CPU")
+axes[0].axhline(50, color=INK, lw=1, zorder=3, label="fair share (3 of 6)")
 axes[0].legend(loc="upper right")
 axes[0].set_ylim(0, 100)
 axes[0].set_title("game: CPU share of the 3 CPU-bound children (%)")
-bars(axes[1], ["original rule", "new rule"],
-     [cost["original"].mean(), cost["strict"].mean()],
-     [cost["original"].std(), cost["strict"].std()], fmt="{:.1f}")
-axes[1].set_title("MLFQ, mix: I/O wakeup latency (ms)")
+grouped(axes[1], [x[0] for x in RULE_W], ["original rule", "new rule"],
+        {"original rule": cost["original"], "new rule": cost["strict"]},
+        {"original rule": ORDINAL[0], "new rule": ORDINAL[2]}, width=0.6,
+        fmt="{:.0f}",
+        errs={"original rule": cost_e["original"], "new rule": cost_e["strict"]})
+axes[1].legend(loc="upper left")
+axes[1].set_title("MLFQ: interactive wakeup latency (ms)")
 save(fig, "fig_game.png")
 
 # ------------------------------------------------------------------ E7
@@ -478,9 +529,14 @@ numbers["smp3"] = {}
 for p in POLICIES:
     cpu = pooled(f"smp3-{p}", "cpu", 6, 6)
     lot3 = pooled(f"smp3-{p}", "lottery", 6, 100)
+    fair3 = pooled(f"smp3-{p}", "fair", 6, 100)
     numbers["smp3"][p] = dict(
         cpu_turn=stat(per_run(cpu, lambda g: g.turn_ms.mean()), 0),
-        cpu_jain=stat(per_run(cpu, lambda g: jain(g.run_us)), 3),
+        # Fixed work gives every child the same CPU time under any policy, so
+        # fairness is measured on fair 6 100 (equal processes, fixed time).
+        fair_jain=stat(per_run(fair3, lambda g: jain(g.run_us)), 3),
+        fair_min_share=round(float(fair3.share.min() * 100), 1),
+        cpu_run_ms=stat(cpu.run_ms, 0),
         mix_wake=stat(per_run(pooled(f"smp3-{p}", "mix", 9, 4), wake_latency), 1),
         lottery_error=stat(per_run(lot3, share_error), 1),
         lottery_shares=[round(v * 100, 1) for v in lot3.groupby("tickets").share.mean().values])
@@ -489,15 +545,18 @@ fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.3))
 for ax, d, title in [(axes[0], pooled("share-LOTTERY", "lottery", 4, 100), "1 CPU, 4 children"),
                      (axes[1], pooled("smp3-LOTTERY", "lottery", 6, 100), "3 CPUs, 6 children")]:
     s = d.groupby("tickets").share.mean() * 100
+    e = d.groupby("tickets").share.std() * 100
     tk = list(s.index)
-    ax.bar(range(len(tk)), s.values, 0.5, color=COLOR["LOTTERY"], zorder=2)
+    ax.bar(range(len(tk)), s.values, 0.5, color=COLOR["LOTTERY"], zorder=2,
+           yerr=e.values, error_kw=dict(ecolor=INK2, elinewidth=0.7, capsize=1.5))
     for i, t in enumerate(tk):
         v = t / sum(tk) * 100
         ax.plot([i - 0.32, i + 0.32], [v, v], color=INK, lw=1.2, zorder=3)
     # Values under the axis: at the bar ends they would collide with the
     # ideal marks.
     ax.set_xticks(range(len(tk)))
-    ax.set_xticklabels([f"{t}\n{v:.1f}%" for t, v in zip(tk, s.values)], fontsize=7)
+    ax.set_xticklabels([f"{t}\n{half_up(v, '{:.1f}')}%" for t, v in zip(tk, s.values)],
+                       fontsize=7)
     ax.tick_params(axis="x", length=0)
     ax.set_xlabel("tickets / measured share", fontsize=7.5)
     ax.set_title(f"LOTTERY share (%), {title}")

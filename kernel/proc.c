@@ -1114,7 +1114,13 @@ getprocinfo(uint64 addr, int nmax)
     pi.stime = p->stime;
     pi.ctime_cyc = p->ctime_cyc;
     pi.first_cyc = p->first_cyc;
+    // run_cyc is only brought up to date when a process gives up the CPU,
+    // so add the slice a RUNNING process -- typically the caller itself --
+    // is in the middle of.  Without this a process that reads its own
+    // accounting misses its whole current slice, up to four ticks under MLFQ.
     pi.run_cyc = p->run_cyc;
+    if(p->state == RUNNING)
+      pi.run_cyc += r_time() - p->run_start;
     pi.wait_cyc = p->wait_cyc;
     pi.wake_cyc = p->wake_cyc;
     pi.wake_max = p->wake_max;

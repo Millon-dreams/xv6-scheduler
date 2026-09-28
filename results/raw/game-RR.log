@@ -2,7 +2,7 @@
 xv6 kernel is booting
 scheduler: RR, tick = 1000000 cycles
 
-random seed: 1556075
+random seed: 1548534
 init: starting sh
 $ ps
 scheduler RR   cpus 1   uptime 1 ticks   runnable 1
@@ -15,90 +15,150 @@ scheduler RR, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
 workload game, 6 processes, 60 ticks each
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-5    cpu   10   10  0   17   60   0    40   20   0     21     22.524
-6    gamer 10   10  0   8    60   1    60   0    0     21     10.218
-7    cpu   10   10  0   18   60   1    40   20   0     21     23.659
-8    gamer 10   10  0   8    60   2    60   0    0     21     10.339
-9    cpu   10   10  0   18   60   2    40   20   0     21     23.535
-10   gamer 10   10  0   7    60   3    60   0    0     20     9.723
+5    cpu   10   10  0   17   60   0    40   20   0     21     22.474
+6    gamer 10   10  0   8    60   1    60   0    0     21     10.200
+7    cpu   10   10  0   18   60   1    40   20   0     21     23.684
+8    gamer 10   10  0   8    60   2    60   0    0     21     10.197
+9    cpu   10   10  0   18   60   2    40   20   0     21     23.680
+10   gamer 10   10  0   7    60   3    60   0    0     20     9.762
 (times in ticks; SHARE from the time counter)
 
 averages over 6 processes, from the time counter (ms)
-  turnaround      5930.830
-  waiting         4256.150
-  response        82.072
-  wakeup latency  195.883 (mean of 59), max 201.185
+  turnaround      5931.837
+  waiting         4255.662
+  response        79.827
+  wakeup latency  196.028 (mean of 59), max 201.101
   longest wait 60 ticks (starvation)
   fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
 
-scheduling overhead: 280 decisions, 223 context switches
-  per decision 259.957 cycles = 25.995 us
-@P,game,5,cpu,10,10,0,17,1,1,61,20,40,0,21,5930134,832,1334000,4595149,0,0,0
-@P,game,6,gamer,10,10,0,8,1,2,61,0,60,0,21,5930376,5934,605157,3925659,3919825,201036,20
-@P,game,7,cpu,10,10,0,18,1,2,61,20,40,0,21,5931582,36694,1401206,4529163,0,0,0
-@P,game,8,gamer,10,10,0,8,1,3,61,0,60,0,21,5931876,105937,612335,3927050,3821227,200975,20
-@P,game,9,cpu,10,10,0,18,1,3,61,20,40,0,21,5935237,137066,1393887,4537935,0,0,0
-@P,game,10,gamer,10,10,0,7,1,4,61,0,60,0,20,5925776,205973,575867,4021945,3816078,201185,19
-@S,game,RR,1,6,60,1000000,1,1,1,20,5,280,72788,223,6033896,1,1556075
+scheduling overhead: 313 decisions, 243 context switches
+  per decision 287.597 cycles = 28.759 us
+@P,game,5,cpu,10,10,0,17,1,1,61,20,40,0,21,5930035,791,1333491,4596366,0,0,0
+@P,game,6,gamer,10,10,0,8,1,2,61,0,60,0,21,5930132,2807,605201,3925745,3923051,201031,20
+@P,game,7,cpu,10,10,0,18,1,2,61,20,40,0,21,5934742,35767,1405247,4529395,0,0,0
+@P,game,8,gamer,10,10,0,8,1,3,61,0,60,0,21,5934883,102772,605039,3930761,3828090,201101,20
+@P,game,9,cpu,10,10,0,18,1,3,61,20,40,0,21,5939491,133948,1405034,4534357,0,0,0
+@P,game,10,gamer,10,10,0,7,1,4,61,0,60,0,20,5921740,202877,579212,4017345,3814567,201033,19
+@S,game,RR,1,6,60,1000000,1,1,1,20,5,313,90018,243,6249377,1,1548534
 $ schedtest -c game 6 60
-scheduler RR, 1 cpu(s), tick = 1000000 cycles, 63 ticks up
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 66 ticks up
 workload game, 6 processes, 60 ticks each
 
 PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-12   cpu   10   10  0   20   60   1    39   21   0     22     25.827
-13   gamer 10   10  0   7    60   3    58   0    0     20     9.671
-14   cpu   10   10  0   17   58   1    39   19   0     20     22.536
-15   gamer 10   10  0   7    58   2    58   0    0     20     9.657
-16   cpu   10   10  0   17   58   2    39   19   0     20     22.554
-17   gamer 10   10  0   7    58   3    58   0    0     20     9.751
+12   cpu   10   10  0   18   60   0    40   20   0     21     23.358
+13   gamer 10   10  0   8    60   1    60   0    0     21     10.100
+14   cpu   10   10  0   18   60   1    40   20   0     21     23.407
+15   gamer 10   10  0   8    60   2    60   0    0     21     10.148
+16   cpu   10   10  0   18   60   2    40   20   0     21     23.320
+17   gamer 10   10  0   7    60   3    60   0    0     20     9.663
 (times in ticks; SHARE from the time counter)
 
 averages over 6 processes, from the time counter (ms)
-  turnaround      5865.458
-  waiting         4195.045
-  response        177.474
-  wakeup latency  195.998 (mean of 57), max 201.067
-  longest wait 58 ticks (starvation)
-  fairness over 3 cpu-bound processes: equal share 0.995, per ticket 0.995
-
-scheduling overhead: 321 decisions, 242 context switches
-  per decision 277.168 cycles = 27.716 us
-@P,game,12,cpu,10,10,0,20,63,64,123,21,39,0,22,5941993,498,1527735,4408779,0,0,0
-@P,game,13,gamer,10,10,0,7,63,66,123,0,58,0,20,5918990,200879,572097,3914647,3814386,200957,19
-@P,game,14,cpu,10,10,0,17,65,66,123,19,39,0,20,5830663,130987,1333082,4491753,0,0,0
-@P,game,15,gamer,10,10,0,7,65,67,123,0,58,0,20,5830789,200446,571277,3926803,3726455,200846,19
-@P,game,16,cpu,10,10,0,17,65,67,123,19,39,0,20,5835085,231342,1334117,4496667,0,0,0
-@P,game,17,gamer,10,10,0,7,65,68,123,0,58,0,20,5835227,300691,576790,3931619,3631047,201067,19
-@S,game,RR,1,6,60,1000000,1,1,1,20,5,321,88971,242,6052621,1,1556075
-$ schedtest -c game 6 60
-scheduler RR, 1 cpu(s), tick = 1000000 cycles, 126 ticks up
-workload game, 6 processes, 60 ticks each
-
-PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
-19   cpu   10   10  0   18   60   0    40   20   0     21     23.455
-20   gamer 10   10  0   8    60   1    60   0    0     21     10.044
-21   cpu   10   10  0   18   60   1    40   20   0     21     23.431
-22   gamer 10   10  0   8    60   2    60   0    0     21     10.079
-23   cpu   10   10  0   18   60   2    40   20   0     21     23.415
-24   gamer 10   10  0   7    60   3    60   0    0     20     9.574
-(times in ticks; SHARE from the time counter)
-
-averages over 6 processes, from the time counter (ms)
-  turnaround      6005.664
-  waiting         4316.805
-  response        139.002
-  wakeup latency  196.145 (mean of 59), max 201.181
+  turnaround      5999.084
+  waiting         4313.092
+  response        136.141
+  wakeup latency  196.051 (mean of 59), max 200.924
   longest wait 60 ticks (starvation)
   fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
 
-scheduling overhead: 349 decisions, 257 context switches
-  per decision 282.458 cycles = 28.245 us
-@P,game,19,cpu,10,10,0,18,126,126,186,20,40,0,21,6006611,742,1405101,4595620,0,0,0
-@P,game,20,gamer,10,10,0,8,126,127,186,0,60,0,21,6006738,74443,601701,4002761,3928416,201181,20
-@P,game,21,cpu,10,10,0,18,126,127,186,20,40,0,21,6008574,104508,1403647,4603091,0,0,0
-@P,game,22,gamer,10,10,0,8,126,128,186,0,60,0,21,6008710,174523,603787,4003760,3829345,200996,20
-@P,game,23,cpu,10,10,0,18,126,128,186,20,40,0,21,6009749,204914,1402737,4605980,0,0,0
-@P,game,24,gamer,10,10,0,7,126,129,186,0,60,0,20,5993603,274882,573544,4089618,3814831,201116,19
-@S,game,RR,1,6,60,1000000,1,1,1,20,5,349,98578,257,6127333,1,1556075
+scheduling overhead: 273 decisions, 220 context switches
+  per decision 263.915 cycles = 26.391 us
+@P,game,12,cpu,10,10,0,18,66,66,126,20,40,0,21,5998083,868,1401028,4596974,0,0,0
+@P,game,13,gamer,10,10,0,8,66,67,126,0,60,0,21,5998168,70002,605835,3994200,3924302,200844,20
+@P,game,14,cpu,10,10,0,18,66,67,126,20,40,0,21,6002675,101494,1403968,4598565,0,0,0
+@P,game,15,gamer,10,10,0,8,66,68,126,0,60,0,21,6002832,170082,608683,3998832,3828867,200924,20
+@P,game,16,cpu,10,10,0,18,66,68,126,20,40,0,21,6005017,204292,1398724,4606109,0,0,0
+@P,game,17,gamer,10,10,0,7,66,69,126,0,60,0,20,5987730,270110,579603,4083871,3813860,200879,19
+@S,game,RR,1,6,60,1000000,1,1,1,20,5,273,72049,220,6291504,1,1548534
+$ schedtest -c game 6 60
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 130 ticks up
+workload game, 6 processes, 60 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+19   cpu   10   10  0   17   60   0    40   20   0     21     22.290
+20   gamer 10   10  0   8    60   1    60   0    0     21     10.442
+21   cpu   10   10  0   18   60   1    40   20   0     21     23.489
+22   gamer 10   10  0   8    60   2    60   0    0     21     10.229
+23   cpu   10   10  0   18   60   2    40   20   0     21     23.646
+24   gamer 10   10  0   7    60   3    60   0    0     20     9.901
+(times in ticks; SHARE from the time counter)
+
+averages over 6 processes, from the time counter (ms)
+  turnaround      5929.372
+  waiting         4257.948
+  response        79.940
+  wakeup latency  195.892 (mean of 59), max 201.068
+  longest wait 60 ticks (starvation)
+  fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 275 decisions, 221 context switches
+  per decision 267.600 cycles = 26.760 us
+@P,game,19,cpu,10,10,0,17,130,130,190,20,40,0,21,5926163,681,1321534,4604350,0,0,0
+@P,game,20,gamer,10,10,0,8,130,131,190,0,60,0,21,5926292,3981,619122,3922455,3918567,201068,20
+@P,game,21,cpu,10,10,0,18,130,131,190,20,40,0,21,5932737,33275,1392617,4540036,0,0,0
+@P,game,22,gamer,10,10,0,8,130,132,190,0,60,0,21,5932874,104085,606465,3928771,3824780,200998,20
+@P,game,23,cpu,10,10,0,18,130,132,190,20,40,0,21,5935683,133454,1401929,4533670,0,0,0
+@P,game,24,gamer,10,10,0,7,130,133,190,0,60,0,20,5922486,204164,587035,4018405,3814336,201034,19
+@S,game,RR,1,6,60,1000000,1,1,1,20,5,275,73590,221,6234901,1,1548534
+$ schedtest -c game 6 60
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 194 ticks up
+workload game, 6 processes, 60 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+26   cpu   10   10  0   18   59   0    39   20   0     21     24.003
+27   gamer 10   10  0   8    59   1    59   0    0     21     10.382
+28   cpu   10   10  0   18   59   1    39   20   0     21     23.546
+29   gamer 10   10  0   7    59   2    59   0    0     20     9.879
+30   cpu   10   10  0   17   59   2    40   19   0     20     22.353
+31   gamer 10   10  0   7    59   3    59   0    0     20     9.833
+(times in ticks; SHARE from the time counter)
+
+averages over 6 processes, from the time counter (ms)
+  turnaround      5919.642
+  waiting         4261.191
+  response        154.058
+  wakeup latency  195.901 (mean of 58), max 201.099
+  longest wait 59 ticks (starvation)
+  fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 273 decisions, 217 context switches
+  per decision 281.377 cycles = 28.137 us
+@P,game,26,cpu,10,10,0,18,195,195,254,20,39,0,21,5923259,777,1420658,4502433,0,0,0
+@P,game,27,gamer,10,10,0,8,195,196,254,0,59,0,21,5923373,92429,614514,3918705,3826390,201099,20
+@P,game,28,cpu,10,10,0,18,195,196,254,20,39,0,21,5925417,122986,1393638,4531621,0,0,0
+@P,game,29,gamer,10,10,0,7,195,197,254,0,59,0,20,5911886,192455,584731,4007974,3815616,201093,19
+@P,game,30,cpu,10,10,0,17,195,197,254,19,40,0,20,5916874,223210,1323004,4593754,0,0,0
+@P,game,31,gamer,10,10,0,7,195,198,254,0,59,0,20,5917043,292493,582018,4012658,3720258,201074,19
+@S,game,RR,1,6,60,1000000,1,1,1,20,5,273,76816,217,6224146,1,1548534
+$ schedtest -c game 6 60
+scheduler RR, 1 cpu(s), tick = 1000000 cycles, 259 ticks up
+workload game, 6 processes, 60 ticks each
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+33   cpu   10   10  0   18   60   0    40   20   0     21     23.494
+34   gamer 10   10  0   8    60   1    60   0    0     21     10.046
+35   cpu   10   10  0   18   60   1    40   20   0     21     23.403
+36   gamer 10   10  0   8    60   2    60   0    0     21     10.003
+37   cpu   10   10  0   18   60   2    40   20   0     21     23.428
+38   gamer 10   10  0   7    60   3    60   0    0     20     9.622
+(times in ticks; SHARE from the time counter)
+
+averages over 6 processes, from the time counter (ms)
+  turnaround      6010.057
+  waiting         4320.121
+  response        147.380
+  wakeup latency  195.913 (mean of 59), max 201.456
+  longest wait 60 ticks (starvation)
+  fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 273 decisions, 220 context switches
+  per decision 254.728 cycles = 25.472 us
+@P,game,33,cpu,10,10,0,18,259,259,319,20,40,0,21,6007267,689,1412184,4595181,0,0,0
+@P,game,34,gamer,10,10,0,8,259,260,319,0,60,0,21,6007434,83980,603850,4003611,3919727,201456,20
+@P,game,35,cpu,10,10,0,18,259,260,319,20,40,0,21,6012693,114788,1406707,4605950,0,0,0
+@P,game,36,gamer,10,10,0,8,259,261,319,0,60,0,21,6012824,184184,601275,4008684,3824595,201113,20
+@P,game,37,cpu,10,10,0,18,259,261,319,20,40,0,21,6016844,216365,1408208,4608541,0,0,0
+@P,game,38,gamer,10,10,0,7,259,262,319,0,60,0,20,6003279,284276,578389,4098760,3814579,200986,19
+@S,game,RR,1,6,60,1000000,1,1,1,20,5,273,69541,220,6303898,1,1548534
 $ QEMU: Terminated
 

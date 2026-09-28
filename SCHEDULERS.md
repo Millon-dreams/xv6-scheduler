@@ -57,6 +57,7 @@ Example: `make qemu SCHEDULER=MLFQ CPUS=1 TICKCYCLES=100000 BOOSTTICKS=200 MLFQQ
 | `Makefile` | `SCHEDULER` and the other knobs, `$K/rand.o`, `_ps`, `_schedtest`, `.schedconf` |
 | `tools/runexp.py` | **new.** builds each kernel configuration, boots it under qemu and runs the evaluation into `results/` |
 | `tools/analyze.py`, `tools/design_figure.py` | **new.** turn `results/` into the report's figures and `report/figures/numbers.json` |
+| `tools/demo.sh` | **new.** builds the demonstration kernels in advance and boots them one at a time |
 | `report/` | **new.** the final report (`build_report.js` generates the .docx from `numbers.json`) |
 
 ## Design
@@ -242,6 +243,21 @@ the `docx` npm package; LibreOffice converts the result to PDF.
 
 The measured results, figures and their discussion are in
 `report/Final_Report_xv6_Scheduling.pdf`.
+
+## Demonstration
+
+```bash
+tools/demo.sh build             # build every demo kernel into demo/ (nothing compiles on screen)
+tools/demo.sh list              # the kernels, and what to type in each
+tools/demo.sh run LOTTERY       # boot one on one CPU; quit with ctrl-a x
+```
+
+Kernels: `LOTTERY`, `PRIORITY-noaging`, `PRIORITY-aging2`, `RR`, `MLFQ`,
+`MLFQ-oldrule`. Run one qemu at a time — the time counter follows the host
+clock, so two instances would skew each other's numbers. While a workload runs
+in the background (`schedtest lottery 4 100 &`), press Ctrl-P: the console
+interrupt prints the process table at once, whereas `ps` would first have to
+win the CPU from the workload.
 
 ## Limitations
 

@@ -95,10 +95,13 @@ def experiments():
         ex.append(config(f"boost-{b}", "boost", "MLFQ",
                          [("phase 6 6", 5)], BOOSTTICKS=b))
 
-    # E7: three CPUs.
+    # E7: three CPUs.  fair 6 100: six equal processes for 100 ticks, for
+    # Jain's index (fixed work would give every process the same CPU time
+    # whatever the policy).
     for p in POLICIES:
         ex.append(config(f"smp3-{p}", "smp3", p,
-                         [("cpu 6 6", 5), ("mix 9 4", 5), ("lottery 6 100", 5)],
+                         [("cpu 6 6", 5), ("mix 9 4", 5), ("fair 6 100", 5),
+                          ("lottery 6 100", 5)],
                          cpus=3))
 
     # E8: cost of a scheduling decision against the number of processes.
@@ -108,13 +111,16 @@ def experiments():
 
     # E9: the MLFQ gaming attack, under the original demotion rule and under
     # the rule that charges CPU time per level; and what the new rule costs
-    # interactive processes (mix under the original rule; the new rule's mix
-    # runs are baseline-MLFQ's).
+    # honest interactive processes.  mix 6 30 gives each I/O-bound child 30
+    # bursts, spanning more than one boost period, so it can run into the
+    # allotment; mix 6 4 and phase 6 6 under the new rule are pooled with
+    # baseline-MLFQ and boost-20.
     for s in [0, 1]:
-        ex.append(config(f"game-strict{s}", "game", "MLFQ",
-                         [("game 6 60", 5)] + ([("mix 6 4", 10)] if s == 0 else []),
-                         MLFQSTRICT=s))
-    ex.append(config("game-RR", "game", "RR", [("game 6 60", 3)]))
+        cmds = [("game 6 60", 5), ("mix 6 30", 10)]
+        if s == 0:
+            cmds += [("mix 6 4", 10), ("phase 6 6", 5)]
+        ex.append(config(f"game-strict{s}", "game", "MLFQ", cmds, MLFQSTRICT=s))
+    ex.append(config("game-RR", "game", "RR", [("game 6 60", 5)]))
 
     return ex
 
