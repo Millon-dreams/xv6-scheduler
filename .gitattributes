@@ -1,0 +1,16 @@
+# Keep Unix line endings in everything that runs under Linux or WSL, even
+# when the repository is checked out with Git for Windows (core.autocrlf):
+# a shell script with CRLF line endings fails with "bad interpreter".
+*.sh      text eol=lf
+*.py      text eol=lf
+*.pl      text eol=lf
+*.c       text eol=lf
+*.h       text eol=lf
+*.S       text eol=lf
+*.ld      text eol=lf
+*.js      text eol=lf
+*.md      text eol=lf
+Makefile  text eol=lf
+*.docx    binary
+*.pdf     binary
+*.png     binary
