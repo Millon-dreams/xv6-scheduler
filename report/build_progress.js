@@ -99,7 +99,7 @@ add(Pc("We added a fourth system call, `getschedstat()`, to measure the cost of 
 // 6. Remaining work
 add(H1("6. Remaining Work"));
 add(bullets([
-  "**By November 10:** slides for the 25-minute presentation and a demonstration of four behaviours: lottery shares, starvation and aging, interactive response under RR and MLFQ, and gaming MLFQ. The demonstration kernels are prebuilt, so nothing is compiled in class. Since our experiments run on a desktop machine, **we would like to ask whether a pre-recorded demonstration may be used** if a live run is not possible.",
+  "**By November 10:** prepare the slides and the demonstration for the 25-minute presentation.",
   "**By December 29:** incorporate the feedback on this report and the presentation, re-run any affected experiments with the scripts, and finish the final report (currently 14 of the 15 allowed pages). If time permits, we will compare with stride scheduling, which removes lottery's short-run variance.",
 ]));
 

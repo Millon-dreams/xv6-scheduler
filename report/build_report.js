@@ -324,19 +324,8 @@ add(table(["Proposal", "Final report", "Reason"], [
 ], [0.25, 0.33, 0.42], "Differences between the proposal and the final work."));
 add(P(`**Response to feedback.** [Add the changes suggested at the proposal talk (Sep 29), in the progress report (Oct 20) and at the presentation (Nov 10), and how each was addressed.]`));
 
-// 8. Demonstration
-add(H1("8. Demonstration"));
-add(P(`The demonstration takes about ten minutes and runs on the machine used for all measurements, so its numbers are comparable with this report's. \`tools/demo.sh build\` builds every kernel it uses in advance, so nothing is compiled during the demonstration, and \`tools/demo.sh run NAME\` boots one of them on one CPU; only one QEMU runs at a time, since two would compete for the host and skew each other's timing. While a workload runs in the background, Ctrl-P prints the process table straight from the console interrupt, with each process's level, its running time in ticks, and its running time measured with the time counter (\`cpu_ms\`). (\`ps\` is no use here, which is itself worth showing: on one CPU the shell and \`ps\` have to win the CPU from the workload like any other process — under lottery, with 10 of 110 tickets.) The demonstration shows four behaviours:`));
-add(bullets([
-  "**Lottery.** `schedtest lottery 4 100 &`, then Ctrl-P every few seconds: the running time of the four children grows roughly in the ratio 1:2:3:4 of their tickets, and the final report shows the shares against the ticket ratio.",
-  `**Starvation and aging.** \`schedtest prio 4 60\` on a kernel with aging disabled — the three lower-priority children never run — and on one with aging after 2 ticks, where they first run at about ticks ${f0(A["2"].children["6"].first_run_ticks)}, ${f0(A["2"].children["13"].first_run_ticks)} and ${f0(A["2"].children["20"].first_run_ticks)}, well inside the 60-tick run. (With the default 5-tick threshold the priority-13 and priority-20 children would need about 65 and 100 ticks.)`,
-  "**Interactive response.** `schedtest mix 6 4` on RR, then on MLFQ: the I/O-bound children's wakeup latency.",
-  "**Gaming MLFQ.** `schedtest game 6 60 &` on MLFQ with the original rule: Ctrl-P shows the gamers in the top level with no ticks of running time, although `cpu_ms` shows them using more CPU than the CPU-bound processes, which have been charged ticks and demoted; then the same on the default kernel.",
-]));
-add(P(`Lottery's shares and the latencies differ a little from run to run — that is the variance Sections 5.2 and 5.4 measure — so the demonstration points to the report's averages rather than to one run's numbers.`));
-
-// 9. Conclusion
-add(H1("9. Conclusion and Future Work"));
+// 8. Conclusion
+add(H1("8. Conclusion and Future Work"));
 add(P(`We extended xv6's round-robin scheduler with priority scheduling with aging, lottery scheduling and MLFQ, made them correct on several CPUs, built the accounting and tools the kernel lacked, and measured all four policies. The measurements confirm what we expected in the proposal — lottery tracks ticket ratios over long runs, MLFQ gives interactive processes by far the best response, and priority scheduling without aging starves low-priority work — and add what a paper treatment leaves out: how long lottery takes to converge, the boost period at which MLFQ works best, how tick-based accounting misleads, how MLFQ can be gamed and fixed, and what scheduling costs. Natural next steps are stride scheduling or virtual-time accounting to remove lottery's short-run variance, per-level run queues to remove the O(NPROC) scans, per-CPU queues with load balancing, and switching policies at run time through a system call.`));
 
 // Team roles
