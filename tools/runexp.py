@@ -62,12 +62,10 @@ def experiments():
     whichever boot they were made in (e.g. MLFQ's mix 6 4 runs from E1, E5 and
     E9), so each setting is reported with one number.
 
-    Experiments that compare absolute times between policies (E1, E4, E7, E8)
-    run each policy in three boots, interleaved RR, PRIORITY, LOTTERY, MLFQ,
-    RR, ...  so that a slow or fast boot of the host does not masquerade as a
-    difference between policies; their error bars include boot-to-boot
-    variation.  The other experiments compare ratios measured within one run
-    (shares, fairness, first-run ticks) or one policy's settings."""
+    Every experiment runs each of its settings in three boots, interleaved --
+    for E1, RR, PRIORITY, LOTTERY, MLFQ, RR, ... -- so that a slow or fast
+    boot of the host does not masquerade as a difference between policies or
+    settings, and every error bar includes boot-to-boot variation."""
     ex = []
 
     # E1: the four policies on the three fixed-work workloads.
@@ -79,22 +77,24 @@ def experiments():
     # E2: CPU share.  fair: equal entitlements (Jain's index on one CPU);
     # lottery: tickets 1:2:3:4.  converge: lottery over shorter and longer
     # runs (the 100-tick point is share-LOTTERY's runs).
-    for p in POLICIES:
-        ex.append(config(f"share-{p}", "share", p,
-                         [("fair 4 100", 5),
-                          ("lottery 4 100", 10 if p == "LOTTERY" else 5)]))
-    ex.append(config("converge-LOTTERY", "converge", "LOTTERY",
-                     [("lottery 4 10", 10), ("lottery 4 25", 10),
-                      ("lottery 4 50", 10), ("lottery 4 200", 5)]))
+    for b in BOOTS:
+        for p in POLICIES:
+            ex.append(config(f"share-{p}-{b}", "share", p,
+                             [("fair 4 100", 2),
+                              ("lottery 4 100", 4 if p == "LOTTERY" else 2)]))
+        ex.append(config(f"converge-LOTTERY-{b}", "converge", "LOTTERY",
+                         [("lottery 4 10", 4), ("lottery 4 25", 4),
+                          ("lottery 4 50", 4), ("lottery 4 200", 2)]))
 
     # E3: starvation under priority scheduling, with and without aging.
     # 300 ticks is long enough for even the priority-20 child to age to the
     # top at a threshold of 10 ticks.
-    for a in [0, 2, 5, 10, 20]:
-        ex.append(config(f"aging-{a}", "aging", "PRIORITY",
-                         [("prio 4 300", 5)], AGINGTICKS=a))
-    for p in ["RR", "LOTTERY", "MLFQ"]:
-        ex.append(config(f"aging-{p}", "aging", p, [("prio 4 300", 2)]))
+    for b in BOOTS:
+        for a in [0, 2, 5, 10, 20]:
+            ex.append(config(f"aging-{a}-{b}", "aging", "PRIORITY",
+                             [("prio 4 300", 2)], AGINGTICKS=a))
+        for p in ["RR", "LOTTERY", "MLFQ"]:
+            ex.append(config(f"aging-{p}-{b}", "aging", p, [("prio 4 300", 1)]))
 
     # E4: a 10 ms tick.  Boost and aging are scaled by 10 so that they cover
     # the same wall-clock time as with the default 0.1 s tick.
@@ -105,14 +105,17 @@ def experiments():
                              TICKCYCLES=100000, BOOSTTICKS=200, AGINGTICKS=50))
 
     # E5: MLFQ quanta.
-    for q in ["1 1 1", "1 2 4", "2 4 8", "1 4 16", "4 4 4"]:
-        ex.append(config(f"quanta-{q.replace(' ', '-')}", "quanta", "MLFQ",
-                         [("mix 6 4", 10), ("phase 6 6", 5)], MLFQQUANTA=q))
+    for b in BOOTS:
+        for q in ["1 1 1", "1 2 4", "2 4 8", "1 4 16", "4 4 4"]:
+            ex.append(config(f"quanta-{q.replace(' ', '-')}-{b}", "quanta",
+                             "MLFQ", [("mix 6 4", 4), ("phase 6 6", 2)],
+                             MLFQQUANTA=q))
 
     # E6: MLFQ boost period.
-    for b in [0, 5, 10, 20, 40, 80]:
-        ex.append(config(f"boost-{b}", "boost", "MLFQ",
-                         [("phase 6 6", 5)], BOOSTTICKS=b))
+    for b in BOOTS:
+        for period in [0, 5, 10, 20, 40, 80]:
+            ex.append(config(f"boost-{period}-{b}", "boost", "MLFQ",
+                             [("phase 6 6", 2)], BOOSTTICKS=period))
 
     # E7: three CPUs.  fair 6 100: six equal processes for 100 ticks, for
     # Jain's index (fixed work would give every process the same CPU time
@@ -133,17 +136,16 @@ def experiments():
     # E9: the MLFQ gaming attack, under the original demotion rule and under
     # the rule that charges CPU time per level; and what the new rule costs
     # honest interactive processes.  mix 6 30 gives each I/O-bound child 30
-    # bursts, spanning several boost periods.  The two rules are compared in
-    # two interleaved boots each; mix 6 4 and phase 6 6 under the new rule are
-    # pooled with E1 and E6.
-    for b in BOOTS[:2]:
+    # bursts, spanning several boost periods.  mix 6 4 and phase 6 6 under the
+    # new rule are pooled with E1 and E6.
+    for b in BOOTS:
         for s in [0, 1]:
-            cmds = [("game 6 60", 3), ("mix 6 30", 5)]
+            cmds = [("game 6 60", 2), ("mix 6 30", 3)]
             if s == 0:
-                cmds += [("mix 6 4", 6), ("phase 6 6", 3)]
+                cmds += [("mix 6 4", 4), ("phase 6 6", 2)]
             ex.append(config(f"game-strict{s}-{b}", "game", "MLFQ", cmds,
                              MLFQSTRICT=s))
-    ex.append(config("game-RR", "game", "RR", [("game 6 60", 5)]))
+        ex.append(config(f"game-RR-{b}", "game", "RR", [("game 6 60", 2)]))
 
     return ex
 

@@ -225,7 +225,7 @@ on; adjust it if a run is too short to measure or too slow to sit through.
 ## Reproducing the evaluation
 
 ```bash
-python3 tools/runexp.py            # all 43 configurations, about an hour
+python3 tools/runexp.py            # all 129 boots, about 80 minutes
 python3 tools/runexp.py --list     # the experiments: baseline share converge aging tick10 quanta boost smp3 overhead game
 python3 tools/runexp.py boost      # just one of them
 python3 tools/analyze.py           # results/*.csv -> report/figures/*.png + numbers.json
@@ -240,9 +240,9 @@ soon as the prompt returns. It writes `results/procs.csv` (one row per child),
 full console output of every boot in `results/raw/`. Every boot starts with a
 calibration run (`schedtest cpu 1 10`) whose CPU time per unit measures how
 fast the host ran QEMU in that boot; it varies by several percent between
-boots. The experiments that compare absolute times between policies therefore
-run each policy in three interleaved boots (`baseline-RR-a`,
-`baseline-PRIORITY-a`, … `baseline-RR-b`, …). `analyze.py` pools the runs of
+boots. Every experiment therefore runs each of its settings in three
+interleaved boots (`baseline-RR-a`, `baseline-PRIORITY-a`, … `baseline-RR-b`,
+…), so that a slow boot cannot pass for a slow policy or setting. `analyze.py` pools the runs of
 identical kernel configuration and command, whichever boot they were made in,
 so each setting is reported with one number. The report generator needs
 the `docx` npm package; LibreOffice converts the result to PDF.

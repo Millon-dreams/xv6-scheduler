@@ -503,6 +503,18 @@ quantum(struct proc *p)
 }
 #endif
 
+#if SCHEDULER == SCHED_MLFQ
+// init stays in the top queue.  It reaps every orphan, and every new process
+// starts in the top queue, so a burst of forks would otherwise starve a
+// demoted init until the next boost while its zombies fill the process
+// table and fork() fails (usertests' reparent on three CPUs).
+static int
+mlfq_demotable(struct proc *p)
+{
+  return p != initproc;
+}
+#endif
+
 #if SCHEDULER == SCHED_MLFQ && MLFQ_STRICT
 // The CPU time a process may use at its level before it drops a level, in
 // cycles of the time counter.
@@ -666,9 +678,13 @@ runproc(struct cpu *c, struct proc *p)
   // Charge the time to the current level, whether the process used up its
   // quantum, was preempted, or went to sleep; demote it once it has used
   // the level's whole allotment.  Sleeping just before the quantum runs out
-  // therefore no longer keeps a process at the top.
+  // therefore no longer keeps a process at the top.  init is never demoted
+  // (see mlfq_demotable()).
   p->lvl_cyc += ran;
-  if(p->allot_done || p->lvl_cyc >= allotment(p)){
+  if(!mlfq_demotable(p)){
+    p->lvl_cyc = 0;
+    p->allot_done = 0;
+  } else if(p->allot_done || p->lvl_cyc >= allotment(p)){
     if(p->level < NMLFQ - 1)
       p->level++;
     p->lvl_cyc = 0;
@@ -773,7 +789,7 @@ sched_tick_proc(void)
 #if SCHEDULER == SCHED_MLFQ
   // Used the whole quantum: drop one level.  A process that blocks before
   // its quantum runs out never gets here and so keeps its level.
-  if(expired && p->level < NMLFQ - 1)
+  if(expired && p->level < NMLFQ - 1 && mlfq_demotable(p))
     p->level++;
 #endif
 #endif
