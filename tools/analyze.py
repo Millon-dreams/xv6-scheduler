@@ -101,7 +101,13 @@ numbers["calib"] = dict(
     boots=int(len(boot_unit)), mean=float(boot_unit.mean()),
     sd=float(boot_unit.std()), min=float(boot_unit.min()),
     max=float(boot_unit.max()),
-    spread_pct=float((boot_unit.max() / boot_unit.min() - 1) * 100))
+    spread_pct=float((boot_unit.max() / boot_unit.min() - 1) * 100),
+    # Most boots run at about the same speed; a few are slowed by other work
+    # on the host.  Count the boots within 10% of the median and the slow ones.
+    median=float(boot_unit.median()),
+    within10=int(((boot_unit / boot_unit.median() - 1).abs() <= 0.10).sum()),
+    slow=sorted(float(v) for v in boot_unit[boot_unit > 1.10 * boot_unit.median()]),
+    slow_configs=sorted(boot_unit[boot_unit > 1.10 * boot_unit.median()].index))
 procs = procs.join(boot_unit, on="config")
 # Calibration runs are not part of any experiment.
 procs = procs[~((procs.workload == "cpu") & (procs.nproc == 1) & (procs.units == 10))]

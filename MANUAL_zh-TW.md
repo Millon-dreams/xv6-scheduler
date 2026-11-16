@@ -109,7 +109,7 @@ MLFQ      PASS (5 s, one unit of work = 77 ms)
 All four schedulers work.  One unit of schedtest work takes 73 ms here
 ```
 
-四個都是 PASS 就代表環境沒問題。最後一行的「one unit of work」是這台電腦跑一單位測試工作的時間，報告是在約 75 ms 的機器上量的；差太多時程式會提示如何調整（見第 9 節）。
+四個都是 PASS 就代表環境沒問題。最後一行的「one unit of work」是這台電腦跑一單位測試工作的時間，報告的實驗量到的是約 77 ms；差太多時程式會提示如何調整（見第 9 節）。
 
 其他選項：`--cpus 3` 改在 3 顆 CPU 上測；`--usertests` 另外跑 xv6 官方的完整測試（每種排程器約 5 分鐘）。
 
@@ -272,7 +272,7 @@ main(void)
 
 ```bash
 python3 tools/runexp.py --list        # 列出所有實驗
-python3 tools/runexp.py               # 全部（77 次開機，約 60 分鐘）
+python3 tools/runexp.py               # 全部（129 次開機，約 80 分鐘）
 python3 tools/runexp.py boost game    # 只跑其中幾個
 ```
 
@@ -311,12 +311,12 @@ bash tools/demo.sh run LOTTERY  # 用 1 顆 CPU 開機（Ctrl-A X 離開）
 |---|---|---|
 | `LOTTERY` | `schedtest lottery 4 100 &`，然後按幾次 Ctrl-P | `run` 和 `cpu_ms` 大約依 1:2:3:4 增長 |
 | `PRIORITY-noaging` | `schedtest prio 4 60` | 三個低優先權行程完全跑不到（SHARE 0%） |
-| `PRIORITY-aging2` | `schedtest prio 4 60` | 低優先權行程約在第 12、26、40 個 tick 才第一次執行 |
+| `PRIORITY-aging2` | `schedtest prio 4 60` | 低優先權行程約在第 11、25、40 個 tick 才第一次執行 |
 | `RR` | `schedtest mix 6 4` | 記下 `wakeup latency`（約 130 ms） |
-| `MLFQ` | `schedtest mix 6 4` | 同一行約 27 ms，比 RR 快約 5 倍 |
+| `MLFQ` | `schedtest mix 6 4` | 同一行約 26 ms，比 RR 快約 5 倍 |
 | `MLFQ-oldrule` | `schedtest game 6 60 &`，然後按 Ctrl-P | gamer 在第 0 層、`run` 是 0 tick，`cpu_ms` 卻比 CPU-bound 行程還多 |
 
-接著在 `MLFQ` kernel 上再跑一次 `schedtest game 6 60`，比較 CPU-bound 行程拿到的 CPU 比例（原版規則約 40%，改良後約 54%）。
+接著在 `MLFQ` kernel 上再跑一次 `schedtest game 6 60`，比較 CPU-bound 行程拿到的 CPU 比例（原版規則約 41%，改良後約 54%，公平值是 50%）。
 
 小提醒：
 - 一次只開一個 QEMU，同時開兩個會互搶主機 CPU，數字會偏掉。
@@ -365,11 +365,11 @@ sed -i 's/\r$//' tools/*.sh report/build.sh
 **按 Ctrl-A X 沒有離開 QEMU**
 先按住 Ctrl 再按 A，**放開**之後再按 X（不要按著 Ctrl）。
 
-**自我檢查顯示的「one unit of work」跟 75 ms 差很多**
+**自我檢查顯示的「one unit of work」跟 77 ms 差很多**
 每台電腦跑 QEMU 的速度不同。功能完全不受影響，只是實驗的絕對時間會不一樣。想讓實驗時間跟報告接近，依程式提示的比例調整 `user/schedtest.c` 裡的 `SPIN`。
 
 **跟報告的數字對不上**
-QEMU 的時間跟著主機走，換台電腦一定會有幾 % 到十幾 % 的差異；同一台電腦不同次開機也可能差到 19%（報告第 4 節）。比較策略時要看相對大小，不要看絕對值。
+QEMU 的時間跟著主機走，換台電腦一定會有幾 % 到十幾 % 的差異；同一台電腦大多數開機的速度差在 10% 以內，但偶爾會有一次慢上 30% 左右（報告第 4 節）。比較策略時要看相對大小，不要看絕對值。
 
 **放在 `/mnt/c/...` 底下很慢**
 這是 WSL 存取 Windows 磁碟的限制。把專案搬到 Linux 家目錄（`~`）即可。

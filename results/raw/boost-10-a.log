@@ -1,0 +1,96 @@
+
+xv6 kernel is booting
+scheduler: MLFQ, tick = 1000000 cycles
+
+random seed: 1563714
+init: starting sh
+$ ps
+scheduler MLFQ   cpus 1   uptime 1 ticks   runnable 1
+PID  PPID  NAME      STATE   PRI EPRI TKTS  LVL CTIME  RESP  RUN   CPUms  WAIT  SLEEP  NSCHED
+1    0     init      sleep   10  10   10    0   0      1     0     15     1     0      24
+2    1     sh        sleep   10  10   10    0   1      0     0     4      0     0      12
+3    2     ps        run     10  10   10    0   1      0     0     4      0     0      7
+$ schedtest -c cpu 1 10
+scheduler MLFQ, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
+workload cpu, 1 processes, 10 units of work each
+mlfq quanta 1/2/4 ticks, boost every 10 ticks, demotion by CPU time per level
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+5    cpu   10   10  2   10   7    0    0    7    0     4      100.000
+(times in ticks; SHARE from the time counter)
+
+averages over 1 processes, from the time counter (ms)
+  turnaround      768.751
+  waiting         0.319
+  response        0.202
+  longest wait 0 ticks (starvation)
+  fairness over 1 cpu-bound processes: equal share 1.000, per ticket 1.000
+
+scheduling overhead: 69 decisions, 38 context switches
+  per decision 489.695 cycles = 48.969 us
+@P,cpu,5,cpu,10,10,2,10,2,2,9,7,0,0,4,768751,202,768280,319,0,0,0,97534,100518,570228
+@S,cpu,MLFQ,1,1,10,1000000,1,2,4,10,5,69,33789,38,846470,1,1563714
+$ schedtest -c phase 6 6
+scheduler MLFQ, 1 cpu(s), tick = 1000000 cycles, 11 ticks up
+workload phase, 6 processes, 6 units then 24 bursts
+mlfq quanta 1/2/4 ticks, boost every 10 ticks, demotion by CPU time per level
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+7    cpu   10   10  1   19   60   0    44   16   0     17     24.176
+8    phase 10   10  0   30   57   1    53   4    0     29     9.008
+9    cpu   10   10  0   19   60   2    44   16   0     16     23.980
+10   phase 10   10  0   30   58   3    54   4    0     29     9.056
+11   cpu   10   10  1   19   60   4    44   16   0     16     24.751
+12   phase 10   10  0   30   58   5    54   4    0     29     9.025
+(times in ticks; SHARE from the time counter)
+
+averages over 6 processes, from the time counter (ms)
+  turnaround      5883.896
+  waiting         3796.813
+  response        227.157
+  wakeup latency  31.715 (mean of 72), max 401.373
+  longest wait 54 ticks (starvation)
+  fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 286 decisions, 230 context switches
+  per decision 346.395 cycles = 34.639 us
+@P,phase,7,cpu,10,10,1,19,11,11,71,16,44,0,17,6007218,824,1441313,4565751,0,0,0,421617,841177,178519
+@P,phase,8,phase,10,10,0,30,11,12,68,4,53,0,29,5703890,72025,537070,3060583,981548,401373,24,386133,150937,0
+@P,phase,9,cpu,10,10,0,19,11,13,71,16,44,0,16,5999122,172207,1429655,4569438,0,0,0,399696,886099,143859
+@P,phase,10,phase,10,10,0,30,11,14,69,4,54,0,29,5796657,272437,539932,2986613,707130,301197,24,388446,151485,0
+@P,phase,11,cpu,10,10,1,19,11,15,71,16,44,0,16,5999837,372639,1475600,4524148,0,0,0,501784,785719,188097
+@P,phase,12,phase,10,10,0,30,11,16,69,4,54,0,29,5796656,472813,538056,3074347,594801,205137,24,437702,100353,0
+@S,phase,MLFQ,1,6,6,1000000,1,2,4,10,5,286,99069,230,6267429,1,1563714
+$ schedtest -c phase 6 6
+scheduler MLFQ, 1 cpu(s), tick = 1000000 cycles, 75 ticks up
+workload phase, 6 processes, 6 units then 24 bursts
+mlfq quanta 1/2/4 ticks, boost every 10 ticks, demotion by CPU time per level
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+14   cpu   10   10  1   17   60   0    44   16   0     17     23.143
+15   phase 10   10  0   30   54   1    50   4    0     29     9.463
+16   cpu   10   10  1   18   60   2    44   16   0     17     24.253
+17   phase 10   10  0   30   54   3    50   4    0     29     9.421
+18   cpu   10   10  1   18   60   4    44   16   0     17     24.317
+19   phase 10   10  0   30   57   5    53   4    0     29     9.400
+(times in ticks; SHARE from the time counter)
+
+averages over 6 processes, from the time counter (ms)
+  turnaround      5704.332
+  waiting         3656.395
+  response        183.297
+  wakeup latency  26.761 (mean of 72), max 208.694
+  longest wait 53 ticks (starvation)
+  fairness over 3 cpu-bound processes: equal share 0.999, per ticket 0.999
+
+scheduling overhead: 260 decisions, 217 context switches
+  per decision 361.461 cycles = 36.146 us
+@P,phase,14,cpu,10,10,1,17,75,75,135,16,44,0,17,5955467,930,1374807,4580343,0,0,0,419842,773644,181321
+@P,phase,15,phase,10,10,0,30,75,76,129,4,50,0,29,5348904,19047,562164,2693809,663827,204910,24,461782,100382,0
+@P,phase,16,cpu,10,10,1,18,75,77,135,16,44,0,17,5959806,119295,1440735,4518893,0,0,0,432055,832413,176267
+@P,phase,17,phase,10,10,0,30,75,78,129,4,50,0,29,5351337,219677,559649,2786942,655485,208694,24,459346,100303,0
+@P,phase,18,cpu,10,10,1,18,75,79,135,16,44,0,17,5963956,319988,1444554,4519400,0,0,0,432032,834602,177919
+@P,phase,19,phase,10,10,0,30,75,80,132,4,53,0,29,5646525,420848,558395,2838983,607501,201975,24,357600,200794,0
+@S,phase,MLFQ,1,6,6,1000000,1,2,4,10,5,260,93980,217,6234085,1,1563714
+$ QEMU: Terminated
+

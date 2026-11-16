@@ -1,0 +1,86 @@
+
+xv6 kernel is booting
+scheduler: PRIORITY, tick = 1000000 cycles
+
+random seed: 1559806
+init: starting sh
+$ ps
+scheduler PRIORITY   cpus 1   uptime 1 ticks   runnable 1
+PID  PPID  NAME      STATE   PRI EPRI TKTS  LVL CTIME  RESP  RUN   CPUms  WAIT  SLEEP  NSCHED
+1    0     init      sleep   10  10   10    0   0      1     0     14     1     0      24
+2    1     sh        sleep   10  10   10    0   1      0     0     4      0     0      12
+3    2     ps        run     10  10   10    0   1      0     0     4      0     0      7
+$ schedtest -c cpu 1 10
+scheduler PRIORITY, 1 cpu(s), tick = 1000000 cycles, 1 ticks up
+workload cpu, 1 processes, 10 units of work each
+aging disabled
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+5    cpu   10   10  0   10   8    0    0    8    0     9      100.000
+(times in ticks; SHARE from the time counter)
+
+averages over 1 processes, from the time counter (ms)
+  turnaround      771.599
+  waiting         0.535
+  response        0.162
+  longest wait 0 ticks (starvation)
+  fairness over 1 cpu-bound processes: equal share 1.000, per ticket 1.000
+
+scheduling overhead: 73 decisions, 42 context switches
+  per decision 452.671 cycles = 45.267 us
+@P,cpu,5,cpu,10,10,0,10,1,1,9,8,0,0,9,771599,162,770942,535,0,0,0,770943,0,0
+@S,cpu,PRIORITY,1,1,10,1000000,1,1,1,20,0,73,33045,42,841349,1,1559806
+$ schedtest -c prio 4 300
+scheduler PRIORITY, 1 cpu(s), tick = 1000000 cycles, 10 ticks up
+workload prio, 4 processes, 300 ticks each
+aging disabled
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+7    cpu   10   0   0   399  299  0    0    299  0     300    99.996
+8    cpu   10   6   0   0    299  299  299  0    0     1      0.002
+9    cpu   10   13  0   0    299  299  299  0    0     1      0.001
+10   cpu   10   20  0   0    299  299  299  0    0     1      0.000
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      30060.657
+  waiting         22557.134
+  response        22552.332
+  longest wait 299 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.045, per ticket 0.250
+
+scheduling overhead: 426 decisions, 374 context switches
+  per decision 359.051 cycles = 35.905 us
+@P,prio,7,cpu,10,0,0,399,11,11,310,299,0,0,300,30032435,582,30013469,20109,0,0,0,30013469,0,0
+@P,prio,8,cpu,10,6,0,0,11,310,310,0,299,0,1,30069530,30068781,600,30068683,0,0,0,601,0,0
+@P,prio,9,cpu,10,13,0,0,11,310,310,0,299,0,1,30070087,30069631,360,30069514,0,0,0,360,0,0
+@P,prio,10,cpu,10,20,0,0,11,310,310,0,299,0,1,30070577,30070332,154,30070230,0,0,0,154,0,0
+@S,prio,PRIORITY,1,4,300,1000000,1,1,1,20,0,426,152956,374,30236756,1,1559806
+$ schedtest -c prio 4 300
+scheduler PRIORITY, 1 cpu(s), tick = 1000000 cycles, 313 ticks up
+workload prio, 4 processes, 300 ticks each
+aging disabled
+
+PID  KIND  TKTS PRI LVL WORK TURN RESP WAIT RUN  SLEEP NSCHED SHARE%
+12   cpu   10   0   0   398  300  0    0    300  0     301    99.997
+13   cpu   10   6   0   0    300  300  300  0    0     1      0.001
+14   cpu   10   13  0   0    300  300  300  0    0     1      0.000
+15   cpu   10   20  0   0    300  300  300  0    0     1      0.000
+(times in ticks; SHARE from the time counter)
+
+averages over 4 processes, from the time counter (ms)
+  turnaround      30090.986
+  waiting         22573.917
+  response        22569.121
+  longest wait 300 ticks (starvation)
+  fairness over 4 cpu-bound processes: equal share 0.045, per ticket 0.250
+
+scheduling overhead: 414 decisions, 368 context switches
+  per decision 369.519 cycles = 36.951 us
+@P,prio,12,cpu,10,0,0,398,313,313,613,300,0,0,301,30086752,557,30068043,20043,0,0,0,30068044,0,0
+@P,prio,13,cpu,10,6,0,0,313,613,613,0,300,0,1,30089604,30089068,434,30088966,0,0,0,435,0,0
+@P,prio,14,cpu,10,13,0,0,313,613,613,0,300,0,1,30092241,30091880,147,30091780,0,0,0,147,0,0
+@P,prio,15,cpu,10,20,0,0,313,613,613,0,300,0,1,30095348,30094980,155,30094880,0,0,0,155,0,0
+@S,prio,PRIORITY,1,4,300,1000000,1,1,1,20,0,414,152981,368,30290961,1,1559806
+$ QEMU: Terminated
+
