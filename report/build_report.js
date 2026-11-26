@@ -28,8 +28,15 @@ const added = (paths) => execSync(`git diff --numstat xv6-riscv-rev5 ${COMMIT} -
   .reduce((s, l) => s + (parseInt(l.split("\t")[0], 10) || 0), 0);
 const KLINES = added("kernel");
 const ULINES = added("user");
-// Placeholder the team fills in once the repository is public.
-const REPO = "[repository URL]";
+const REPO = "https://github.com/Millon-dreams/xv6-scheduler";
+// Names and student IDs are kept out of the public repository. The copy handed
+// in is built with report/team.local.json (git-ignored), which holds
+// { "members": ["<ID> <name>", "<ID> <name>"] } in the order of Team Roles.
+const TEAM_FILE = path.join(HERE, "team.local.json");
+const MEMBERS = fs.existsSync(TEAM_FILE)
+  ? JSON.parse(fs.readFileSync(TEAM_FILE, "utf8")).members
+  : ["Member 1", "Member 2"];
+const TEAM_LINE = fs.existsSync(TEAM_FILE) ? `Team: ${MEMBERS.join("  ·  ")}  ·  ` : "";
 
 // Round halves up on the decimal value, as tools/analyze.py labels the
 // figures (toFixed() works on the binary value, so 30.95 would become 30.9 in
@@ -77,7 +84,7 @@ add(new Paragraph({
   alignment: AlignmentType.CENTER, spacing: { after: 60 },
 }));
 add(new Paragraph({
-  children: [new TextRun({ text: "Team: [Member 1 Name, Student ID]  ·  [Member 2 Name, Student ID]  ·  Submitted: December 29, 2026", size: 20 })],
+  children: [new TextRun({ text: `${TEAM_LINE}Submitted: December 29, 2026`, size: 20 })],
   alignment: AlignmentType.CENTER, spacing: { after: 40 },
 }));
 add(new Paragraph({
@@ -322,7 +329,7 @@ add(table(["Proposal", "Final report", "Reason"], [
   ["Response time = first run − creation", "Also wakeup latency after every sleep", "First-run response is decided mostly by fork order; wakeup latency is what an interactive user sees."],
   ["Share measured on fixed work", "Share workloads run to a common deadline; a `fair` workload for Jain's index", "With fixed work every process ends with the same CPU time whatever the policy."],
 ], [0.25, 0.33, 0.42], "Differences between the proposal and the final work."));
-add(P(`**Response to feedback.** [Add the changes suggested at the proposal talk (Sep 29), in the progress report (Oct 20) and at the presentation (Nov 10), and how each was addressed.]`));
+add(P(`**Response to feedback.** At the proposal talk the instructor's only question was whether we would modify the kernel itself; we did — the policies, the accounting and the system calls are all kernel changes (Section 3). The progress report received no comments, and at the presentation on November 24 the session ran out of time before questions. The changes below came instead from our own reviews of each draft against its data. (1) The host's speed differed between boots by enough to blur differences of a few percent between policies, so every boot now measures it first and every setting runs in three interleaved boots (Section 4). (2) The tuning experiment found a 20-tick boost period best while the main experiments used 40, so 20 became the default and every experiment was re-run (Section 5.5). (3) In the first gaming workload the three gamers together needed about one tick, so how often a tick caught one depended on the calibration; each now needs about a quarter of a tick (Section 5.6). (4) The aging runs lasted 60 ticks, less than the lowest priorities need to rise, and now last 300 (Section 5.3). (5) We added Jain's index on one CPU, a description of how the lottery generator is seeded, and the related work (Section 2.3).`));
 
 // 8. Conclusion
 add(H1("8. Conclusion and Future Work"));
@@ -331,9 +338,9 @@ add(P(`We extended xv6's round-robin scheduler with priority scheduling with agi
 // Team roles
 add(H1("Team Roles"));
 add(table(["Member", "Role", "Contributions"], [
-  ["[Member 1 Name, Student ID]", "Kernel", "Scheduling policies in `scheduler()` (`pickproc()`, `runproc()`), tick handling in `trap.c` and `sched_tick_*()`, locking and multi-core correctness, MLFQ tick-boundary preemption and the per-level CPU-time rule, the pseudo-random generator, `usertests` validation."],
-  ["[Member 2 Name, Student ID]", "Interfaces and evaluation", "System calls and `struct procinfo` / `schedstat`, `ps`, `schedtest` and its workloads (including the gaming workload), the time-counter accounting fields, the QEMU harness (`runexp.py`), data analysis and figures (`analyze.py`)."],
-  ["Both", "", "Design decisions, testing, the proposal and progress report, slides and demonstration, and this report."],
+  [MEMBERS[0], "Kernel", "Scheduling policies in `scheduler()` (`pickproc()`, `runproc()`), tick handling in `trap.c` and `sched_tick_*()`, locking and multi-core correctness, MLFQ tick-boundary preemption and the per-level CPU-time rule, the pseudo-random generator, `usertests` validation."],
+  [MEMBERS[1], "Interfaces and evaluation", "System calls and `struct procinfo` / `schedstat`, `ps`, `schedtest` and its workloads (including the gaming workload), the time-counter accounting fields, the QEMU harness (`runexp.py`), data analysis and figures (`analyze.py`)."],
+  ["Both", "", "Design decisions, testing, the proposal and progress report, the slides and presentation, and this report."],
 ], [0.25, 0.17, 0.58], "Division of work."));
 
 // References
